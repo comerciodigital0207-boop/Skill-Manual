@@ -73,6 +73,7 @@ Format with short headings and bullet points (plain markdown, no tables).`;
   }
 
   window.AI = {
+    raw(opts) { return ask(opts); },
     enabled() { return !!window.AI_BACKEND || !!window.APP_SETTINGS().apiKey; },
 
     async reviewWriting({ level, unit, task, text }) {

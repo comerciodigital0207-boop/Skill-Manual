@@ -6,6 +6,7 @@
 (function () {
   "use strict";
   window.ARTIFACT_MODE = true;
+  window.CAPS = {}; // qué servicios de Claude respondieron (para "Probar mi app")
   const use = (name) => (window.claude && window.claude.use ? window.claude.use(name).catch(() => null) : Promise.resolve(null));
   const toast = (msg) => { const t = document.getElementById("toast"); if (!t) return; t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 3000); };
 
@@ -40,15 +41,16 @@
 
   window.MIC_STATE = "checking";
   use("dictation").then((d) => {
-    dict = d; window.MIC_STATE = d ? "yes" : "no";
+    dict = d; window.MIC_STATE = d ? "yes" : "no"; window.CAPS.dictation = !!d;
     if (window.APP_RERENDER) window.APP_RERENDER();
   });
 
   // ── Voces de Claude para leer en inglés (más naturales); si no hay, la app usa las del navegador ──
-  use("tts").then((t) => { if (t) window.APP_TTS = t; });
+  use("tts").then((t) => { window.CAPS.tts = !!t; if (t) window.APP_TTS = t; });
 
   // ── Profesor IA con la cuenta de Claude del usuario ──
   use("sample").then((sample) => {
+    window.CAPS.sample = !!sample;
     if (!sample) return;
     window.AI_BACKEND = async ({ system, messages, effort }) => {
       const turns = messages.map((m) => ({ role: m.role, content: String(m.content) }));
@@ -79,6 +81,7 @@
 
   // ── Progreso en la base de datos privada del usuario ──
   Promise.all([use("db"), use("user")]).then(async ([db, user]) => {
+    window.CAPS.db = !!(db && user);
     if (!db || !user) return;
     let id;
     try { id = await user.id(); } catch (e) { return; }
@@ -88,8 +91,9 @@
     const flush = async () => {
       if (writing || !pending) return;
       writing = true; const data = pending; pending = null;
-      try { await ref.set({ json: JSON.stringify({ ...data, settings: { ...data.settings, apiKey: "" } }), updatedAt: data.updatedAt || Date.now() }); }
-      catch (e) { /* se reintenta con el próximo cambio */ }
+      try { window.CAPS.lastSave = "pending"; await ref.set({ json: JSON.stringify({ ...data, settings: { ...data.settings, apiKey: "" } }), updatedAt: data.updatedAt || Date.now() }); }
+      catch (e) { window.CAPS.lastSave = "error"; writing = false; return; }
+      window.CAPS.lastSave = Date.now();
       writing = false; if (pending) flush();
     };
     window.APP_PERSIST = (state) => { pending = state; clearTimeout(timer); timer = setTimeout(flush, 1500); };

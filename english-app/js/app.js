@@ -2272,11 +2272,64 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
   }
 
   // ───────────────────────── AJUSTES ─────────────────────────
+  // 🩺 Probar mi app: revisa con tu cuenta el profesor IA, el micrófono, la voz y el guardado
+  function diagCard() {
+    const d = ctx.diag || {}; const C = window.CAPS || {};
+    const row = (ic, name, st, msg) => `<div class="an-row ${st === "no" ? "tip" : ""}"><span>${st === "ok" ? "✅" : st === "no" ? "⚠️" : st === "run" ? "⏳" : ic}</span><div><b>${name}</b>${msg ? `<div class="muted">${msg}</div>` : ""}</div></div>`;
+    const inArtifact = !!window.ARTIFACT_MODE;
+    const ai = d.ai || {}, mic = d.mic || {}, voice = d.voice || {};
+    const saveMsg = !inArtifact ? "Tu progreso se guarda en este navegador." : !C.db ? "No se pudo conectar el guardado en tu cuenta: tu progreso queda solo en este dispositivo." : typeof C.lastSave === "number" ? "Guardado en tu cuenta de Claude a las " + new Date(C.lastSave).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) + "." : C.lastSave === "error" ? "El último guardado en tu cuenta falló; se reintenta con tu próximo cambio." : "Conectado a tu cuenta; se guarda con tu próximo cambio.";
+    return `<section class="card"><h2>🩺 Probar mi app</h2>
+      <p class="muted">Revisa en tu teléfono o computador, con tu cuenta, que todo funcione. Toca cada prueba.</p>
+      <div class="an">
+        ${row("🤖", "Profesor IA (Kate)", ai.st, ai.msg || "Le pide a Kate una respuesta corta con tu cuenta de Claude.")}
+        <button class="btn small" data-action="diagAI" ${ai.st === "run" ? "disabled" : ""}>Probar el profesor IA</button>
+        ${row("🎙", "Micrófono (dictado)", mic.st, mic.msg || "Toca Probar, di en inglés <i>Hello, my name is…</i> y toca Terminar.")}
+        ${mic.text != null ? `<div class="kq-you">${esc(mic.text || "…")}</div>` : ""}
+        <button class="btn small ${mic.st === "run" ? "rec-on" : ""}" data-action="diagMic">${mic.st === "run" ? "⏹ Terminar" : "Probar el micrófono"}</button>
+        ${row("🔊", "Voz", voice.st, voice.msg || "Lee una frase en voz alta.")}
+        <button class="btn small" data-action="diagVoice">Probar la voz</button>
+        ${row("💾", "Guardado del progreso", inArtifact && !C.db ? "no" : "ok", saveMsg)}
+      </div>
+      ${d.ai || d.mic || d.voice ? `<p class="muted">Si algo sale con ⚠️, mándale una captura de esta tarjeta a Claude.</p>` : ""}
+    </section>`;
+  }
+  let diagRec = null;
+  function setDiag(k, v) { ctx.diag = ctx.diag || {}; ctx.diag[k] = { ...(ctx.diag[k] || {}), ...v }; if (view === "settings") rerenderKeepScroll(); }
+  async function diagAI() {
+    if (window.ARTIFACT_MODE && window.CAPS && window.CAPS.sample === false) return setDiag("ai", { st: "no", msg: "Esta vista de Claude no permite usar el profesor IA (pasa a veces en la app del celular). Prueba abriendo el enlace en el navegador o en la app de escritorio." });
+    if (!window.AI || !window.AI.enabled()) return setDiag("ai", { st: "no", msg: window.ARTIFACT_MODE ? "El profesor IA todavía no se conectó. Espera unos segundos y vuelve a probar." : "Falta la clave de API (más abajo, en Profesor IA)." });
+    setDiag("ai", { st: "run", msg: "Preguntándole a Kate… (la primera vez Claude te pide permiso: tócalo para permitir)" });
+    const t0 = Date.now();
+    try {
+      const txt = await window.AI.raw({ system: "You are Kate, a friendly American English teacher. Reply in ONE short sentence in casual US English, then its Spanish translation in parentheses.", messages: [{ role: "user", content: "Say hi to your student and ask how her day is going." }], effort: "low", maxTokens: 120 });
+      setDiag("ai", { st: txt ? "ok" : "no", msg: txt ? `Kate respondió en ${((Date.now() - t0) / 1000).toFixed(1)} s: “${esc(txt.slice(0, 220))}”` : "Kate respondió vacío. Vuelve a probar." });
+      if (txt) speak(txt.split("(")[0]);
+    } catch (e) { setDiag("ai", { st: "no", msg: esc(e.message || "No respondió.") }); }
+  }
+  function diagMic() {
+    if (diagRec) { diagRec.stop(); return; }
+    if (window.ARTIFACT_MODE && window.MIC_STATE === "no") return setDiag("mic", { st: "no", msg: "En esta vista de Claude la página no puede usar el micrófono (es normal en la app del celular). Usa el 🎤 del teclado para dictar en los cuadros de texto; en el computador (Chrome o la app de escritorio) sí funciona." });
+    if (!SR) return setDiag("mic", { st: "no", msg: "Este navegador no tiene reconocimiento de voz. Usa el 🎤 del teclado para dictar." });
+    let got = "";
+    setDiag("mic", { st: "run", text: "", msg: "Escuchando… habla en inglés y luego toca Terminar." });
+    diagRec = startRecognition({
+      onText: (t) => { got = t; const el = document.querySelector(".kq-you"); if (el) el.textContent = t; ctx.diag.mic.text = t; },
+      onEnd: (fin) => { diagRec = null; got = (fin || got || "").trim(); setDiag("mic", got ? { st: "ok", msg: "¡Funciona! Esto es lo que entendió:", text: got } : { st: "no", msg: micBroken ? "No se pudo usar el micrófono (permiso denegado o no disponible). Revisa el permiso del micrófono o usa el 🎤 del teclado." : "No escuchó nada. Revisa que el micrófono tenga permiso y habla un poco más fuerte.", text: null }); },
+    });
+    if (!diagRec) setDiag("mic", { st: "no", msg: "No se pudo iniciar el micrófono. Usa el 🎤 del teclado para dictar." });
+  }
+  function diagVoice() {
+    const claude = !!window.APP_TTS && S.settings.voiceSrc !== "device";
+    speak("Hi! This is Kate. Let's practice your English today.");
+    setDiag("voice", { st: "ok", msg: (claude ? "Usando una voz de Claude." : "Usando una voz de tu dispositivo" + (window.ARTIFACT_MODE && window.CAPS && window.CAPS.tts === false ? " (las voces de Claude no están disponibles en esta vista)." : ".")) + " ¿La escuchaste? Si no, sube el volumen y quita el modo silencio." });
+  }
   function viewSettings() {
     const s = S.settings;
     const dn = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
     const perm = "Notification" in window ? Notification.permission : "unsupported";
     return `<section class="card hero slim"><h1>⚙️ Ajustes</h1></section>
+      ${diagCard()}
       <form class="card" data-form="settings">
         <h2>⏰ Horario y alarmas</h2>
         <label>Hora de la clase<input type="time" name="studyTime" value="${s.studyTime}"></label>
@@ -2353,6 +2406,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         save(); rerenderKeepScroll(); break;
       }
       case "sayEs": speakEs(el.dataset.text); break;
+      case "diagAI": diagAI(); break;
+      case "diagMic": diagMic(); break;
+      case "diagVoice": diagVoice(); break;
       case "testVoice": {
         const f = el.closest("form"); const fd2 = new FormData(f);
         const old = { voice: S.settings.voice, voiceSrc: S.settings.voiceSrc, claudeVoice: S.settings.claudeVoice, rate: S.settings.rate };
