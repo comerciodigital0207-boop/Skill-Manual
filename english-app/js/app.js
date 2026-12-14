@@ -281,7 +281,7 @@
   }
   function dayXP(l) {
     if (!l) return 0;
-    return l.steps.length * 20 + (l.reviews || 0) * 2 + Math.min(30, Math.floor((l.speakingWords || 0) / 3)) + (l.listened ? 10 : 0) + (l.drills || 0) * 2 + (l.hw || 0) * 15 + (l.scenes || 0) * 15 + (l.convs || 0) * 15 + (l.games || 0) * 10 + (l.reads || 0) * 15;
+    return l.steps.length * 20 + (l.reviews || 0) * 2 + Math.min(30, Math.floor((l.speakingWords || 0) / 3)) + (l.listened ? 10 : 0) + (l.drills || 0) * 2 + (l.hw || 0) * 15 + (l.scenes || 0) * 15 + (l.convs || 0) * 15 + (l.games || 0) * 10 + (l.reads || 0) * 15 + (l.connS || 0) * 15 + Math.min(30, (l.connEx || 0) * 2);
   }
   function weekStats(offset = 0) {
     const start = (S.profile && S.profile.created) || today();
@@ -545,6 +545,7 @@
       const sc = SCENES().find((x) => !(S.scenes || {})[x.id] && LEVELS.indexOf(x.level) <= lv + 1) || SCENES()[0];
       if (sc) return { icon: sc.icon, label: `Vida real: ${sc.title}`, why: "Escucha y actúa una situación real en EE. UU. (5 minutos).", view: "speaking", extra: { stab: "real", sceneId: sc.id } };
     }
+    if (!l.connS) return { icon: "🔗", label: "Práctica de conectores (5 min)", why: "Une oraciones, cambia tiempos y dilo tú: así se aprende a hablar con fluidez.", view: "guide", extra: { gtab: "conn" } };
     if (!l.games) return { icon: "🎮", label: "Juego: imágenes y sonidos", why: "5 minutos: mira, escucha y escribe palabras nuevas.", view: "guide", extra: { gtab: "games" } };
     if (!l.reads && LEVELS.indexOf(currentLevel()) <= 2) { const r = (window.READINGS || []).find((x) => !(S.reads || {})[x.id]); if (r) return { icon: r.icon, label: `Lectura: ${r.title}`, why: "Lee y escucha una historia corta, y responde 3 preguntas.", view: "guide", extra: { gtab: "read", reading: r.id } }; }
     if (!finished() && dayXP(l) < DAILY_XP) return { icon: step.icon, label: `Clase: ${u.title} · ${step.name}`, why: "Sigue avanzando hasta tu meta de " + DAILY_XP + " ⚡.", view: "class" };
@@ -580,6 +581,8 @@
     ["words300", "🧠", "300 palabras", () => Object.keys(S.cards).length >= 300],
     ["mastered25", "💪", "25 palabras dominadas", () => Object.values(S.cards).filter((c) => c.box >= 4).length >= 25],
     ["conv1", "💬", "Primera conversación con " + TEACHER, () => Object.values(S.log).some((l) => l.convs)],
+    ["conn1", "🔗", "Primer conector dominado", () => CN().some((c) => connLevel(c.id).label === "Dominado")],
+    ["conn5", "⛓️", "5 conectores dominados", () => CN().filter((c) => connLevel(c.id).label === "Dominado").length >= 5],
     ["game1", "🎮", "Primer juego", () => Object.values(S.log).some((l) => l.games)],
     ["read1", "📖", "Primera lectura", () => Object.keys(S.reads || {}).length >= 1],
     ["scene1", "🇺🇸", "Primera escena real", () => Object.keys(S.scenes || {}).length >= 1],
@@ -1102,11 +1105,11 @@
     const f = ctx.vfilter || "all";
     const all = Object.values(S.cards);
     const filters = [["all", "Todas"], ["learning", "Por dominar"], ["mastered", "Dominadas"], ["mistakes", "Mis errores"], ["mine", "Conversaciones y mías"]];
-    const pass = (c) => f === "all" ? true : f === "mastered" ? c.box >= 4 : f === "learning" ? c.box < 4 && !c.mistake : f === "mistakes" ? !!c.mistake : f === "mine" ? ["custom", "conv", "real", "verb", "topic"].includes(c.unitId) : true;
+    const pass = (c) => f === "all" ? true : f === "mastered" ? c.box >= 4 : f === "learning" ? c.box < 4 && !c.mistake : f === "mistakes" ? !!c.mistake : f === "mine" ? ["custom", "conv", "real", "verb", "topic", "conn"].includes(c.unitId) : true;
     const list = all.filter(pass);
     const groups = {};
     list.forEach((c) => { (groups[c.unitId] = groups[c.unitId] || []).push(c); });
-    const rank = (g) => ({ conv: -5, real: -4, verb: -3, topic: -2, custom: -1 }[g] || 0);
+    const rank = (g) => ({ conn: -6, conv: -5, real: -4, verb: -3, topic: -2, custom: -1 }[g] || 0);
     const order = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || unitIndex(b) - unitIndex(a));
     const fmt = (d) => d <= today() ? "hoy" : d === addDays(today(), 1) ? "mañana" : new Date(d + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short" });
     return `<section class="card">
@@ -1122,7 +1125,7 @@
         <label>Ejemplo (opcional)<input name="ex" placeholder="Ej: The trip? I'm looking forward to it!"></label>
         <button class="btn primary">Guardar tarjeta</button></form></details>
     ${list.length ? order.map((id) => { const u = C[unitIndex(id)];
-      const special = { custom: "✍️ Mis palabras", conv: "💬 De mis conversaciones con " + TEACHER, real: "🇺🇸 De la vida real (escenas)", verb: "📖 Verbos", topic: "🗂 Vocabulario por temas" };
+      const special = { custom: "✍️ Mis palabras", conv: "💬 De mis conversaciones con " + TEACHER, real: "🇺🇸 De la vida real (escenas)", verb: "📖 Verbos", topic: "🗂 Vocabulario por temas", conn: "🔗 Conectores" };
       return `<section class="card vgroup"><h3>${special[id] || (u ? `${u.level} · ${esc(u.title)}` : esc(id))} <span class="muted">(${groups[id].length})</span></h3>
         ${groups[id].map((c) => { const [k, label] = cardStatus(c);
           return `<div class="vrow" data-search="${esc((c.en + " " + c.es + " " + (c.ex || "")).toLowerCase())}">
@@ -1130,7 +1133,7 @@
             <div class="vtext"><b>${esc(c.en)}</b> <span class="muted">— ${esc(c.es)}</span>${c.ex ? `<div class="ex">${esc(c.ex)}</div>` : ""}
               ${(() => { const cx = vocabContext(c.unitId, c.en); return cx ? `<details class="mini-ctx"><summary>Ver contexto</summary>${contextHTML(cx)}</details>` : ""; })()}</div>
             <div class="vmeta"><span class="pill ${k}">${c.mistake ? "Error · " : ""}${label}</span><span class="muted">Repaso: ${fmt(c.due)}</span>
-            ${["custom", "conv", "real", "verb", "topic"].includes(c.unitId) || c.mistake ? `<button class="link small" data-action="delCard" data-id="${esc(c.id)}">Quitar</button>` : ""}</div>
+            ${["custom", "conv", "real", "verb", "topic", "conn"].includes(c.unitId) || c.mistake ? `<button class="link small" data-action="delCard" data-id="${esc(c.id)}">Quitar</button>` : ""}</div>
           </div>`; }).join("")}</section>`; }).join("")
       : `<section class="card"><p>${all.length ? "No hay tarjetas con este filtro." : "Todavía no tienes tarjetas. Se crean solas al terminar la clase “Aprende” de cada unidad, y también puedes agregar las tuyas."}</p></section>`}`;
   }
@@ -1155,7 +1158,7 @@
     const all = Object.values(S.cards);
     const sched = { tomorrow: all.filter((c) => c.due === tom).length, week: all.filter((c) => c.due > today() && c.due <= wk).length, mastered: all.filter((c) => c.box >= 4).length };
     const typed = ctx.revTyped && ctx.revTyped.id === card.id ? ctx.revTyped : null;
-    const origin = { conv: "💬 De tus conversaciones con " + TEACHER, real: "🇺🇸 De una escena de vida real", verb: "📖 Verbo", topic: "🗂 Vocabulario por temas", custom: "✍️ Tus palabras" }[card.unitId] || (C[unitIndex(card.unitId)] ? "📘 Clase: " + C[unitIndex(card.unitId)].title : "");
+    const origin = { conn: "🔗 Práctica de conectores", conv: "💬 De tus conversaciones con " + TEACHER, real: "🇺🇸 De una escena de vida real", verb: "📖 Verbo", topic: "🗂 Vocabulario por temas", custom: "✍️ Tus palabras" }[card.unitId] || (C[unitIndex(card.unitId)] ? "📘 Clase: " + C[unitIndex(card.unitId)].title : "");
     const help = `<details class="card srs-help" ${Object.values(S.log).reduce((n, l) => n + (l.reviews || 0), 0) < 15 ? "open" : ""}><summary><b>❓ ¿Cómo funcionan las tarjetas?</b></summary>
       <ol><li>Lee la frase en <b>español</b> y mira qué tipo de frase es (pregunta, afirmación…).</li><li><b>Dila en inglés en voz alta</b>, sin mirar. Si quieres, escríbela o díctala con el 🎤 de tu teclado y la app la compara.</li><li><b>Toca la tarjeta</b>: verás la respuesta, qué significa, cómo decirla y qué tener en cuenta.</li><li>Dile a la app <b>qué tan bien la recordaste</b> (sé honesta):</li></ol>
       <div class="srs-legend"><div><b class="t-bad">Otra vez</b> No la recordé o me equivoqué → vuelve hoy mismo.</div><div><b class="t-mid">Difícil</b> La recordé, pero me costó → vuelve mañana.</div>
@@ -1781,7 +1784,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
 
   function viewGuide() {
     const tab = ctx.gtab || "hub";
-    const HUB = [["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
+    const HUB = [["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
     if (tab === "hub") {
       return `<section class="card hero slim"><h1>📚 Aprender</h1><p class="muted">Todo lo que necesitas para entender y armar el inglés. Elige qué estudiar.</p></section>
         <section class="card"><div class="hub">${HUB.map(([k, i, t, d]) => `<button class="hub-tile" data-action="gtab" data-t="${k}"><span class="hub-i">${i}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></button>`).join("")}</div></section>
@@ -1789,7 +1792,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     }
     const cur = HUB.find((h) => h[0] === tab) || HUB[0];
     let body = "";
-    if (tab === "games") body = gamesPage();
+    if (tab === "conn") body = connPage();
+    else if (tab === "games") body = gamesPage();
     else if (tab === "read") body = readingPage();
     else if (tab === "verbs") body = verbsPage();
     else if (tab === "vocab") body = vocabPage();
@@ -1853,6 +1857,226 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       </section>`;
     }
     return `<section class="card hero slim"><button class="link" data-action="gtab" data-t="hub">← Aprender</button><h1>${cur[1]} ${esc(cur[2])}</h1><p class="muted">${esc(cur[3])}</p></section>${body}`;
+  }
+
+  // ───────────────────────── 🔗 Conectores: entender, ver cómo cambian y producir ─────────────────────────
+  const CN = () => window.CONNECTORS || [];
+  const TENSE3 = [["pres", "Presente"], ["past", "Pasado"], ["fut", "Futuro"]];
+  const TYPE3 = [["aff", "✅ Afirmativa"], ["neg", "❌ Negativa"], ["q", "❓ Pregunta"]];
+  // Contracciones en cualquier parte de la frase (para la versión hablada)
+  function contractAll(t) {
+    return t.replace(/\b(I) am not\b/g, "I'm not").replace(/\b(I) am\b/g, "I'm").replace(/\b(he|she|it|that|there|what) is not\b/gi, "$1 isn't").replace(/\b(you|we|they) are not\b/gi, "$1 aren't")
+      .replace(/\b(he|she|it|that|there|what) is\b/gi, "$1's").replace(/\b(you|we|they) are\b/gi, "$1're").replace(/\bdo not\b/gi, "don't").replace(/\bdoes not\b/gi, "doesn't").replace(/\bdid not\b/gi, "didn't")
+      .replace(/\bwill not\b/gi, "won't").replace(/\bcannot\b/gi, "can't").replace(/\bwas not\b/gi, "wasn't").replace(/\bwere not\b/gi, "weren't").replace(/\bhave not\b/gi, "haven't").replace(/\bhas not\b/gi, "hasn't")
+      .replace(/\b(I|you|we|they|he|she|it) will\b/gi, "$1'll").replace(/\b(I|you|we|they|he|she|it) would\b/gi, "$1'd");
+  }
+  const lowerFirst = (s) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+  const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const youify = (o) => o && { ...o, subj: o.subj === "I" ? "you" : o.subj === "we" ? "you" : o.subj, comp: (o.comp || "").replace(/\bmy\b/g, "your") };
+  // Una parte de la oración en un tiempo y tipo. Devuelve { text, parts }
+  function clausePart(o, tense, type) {
+    if (tense === "pcont") {
+      const be = ["I", "he", "she", "it"].includes(o.subj) ? "was" : "were";
+      const parts = [["who", o.subj], ["aux", be], ["verb", ingForm(o.verb)]]; if (o.comp) parts.push(["what", o.comp]);
+      return { text: parts.map((p) => p[1]).join(" "), parts };
+    }
+    const tt = tense === "fut" ? "will" : tense;
+    const r = conjugate({ subj: o.subj, verb: o.verb, tense: tt, type, wh: "", comp: o.comp || "" });
+    const parts = r.parts.map(([role, t]) => [role, role === "who" ? (o.subj === "I" ? "I" : o.subj) : t]);
+    return { text: lowerFirst(r.full.replace(/[.?]$/, "")), parts };
+  }
+  // Arma la oración de un conector en un tiempo y tipo, con el porqué de cada cambio
+  function connectorSentence(c, tense, type) {
+    const sd = c.seed; if (!sd) return { unavailable: "Este conector se practica con los ejemplos y ejercicios de abajo." };
+    const tName = { pres: "presente", past: "pasado", fut: "futuro" }[tense];
+    if (type === "q" && sd.noQ) return { unavailable: c.forms.q };
+    if (type === "neg" && sd.noNeg) return { unavailable: c.forms.neg };
+    if (sd.noTense && sd.noTense[tense]) return { unavailable: sd.noTense[tense] };
+    const notes = [];
+    // "or": una sola parte con dos opciones
+    if (c.id === "or") {
+      const a = { subj: type === "q" ? "you" : "I", verb: "drink", comp: "coffee or tea in the morning" };
+      const A = clausePart(a, tense, type);
+      const full = capFirst(A.text) + (type === "q" ? "?" : ".");
+      notes.push(type === "neg" ? "En negativo, <b>or</b> significa “ni”: no quiero café <b>ni</b> té." : type === "q" ? "Pregunta de opciones: se responde eligiendo una (Coffee, please), no con yes/no. La voz sube en la primera opción y baja en la última." : "<b>or</b> separa las opciones; el verbo se dice una sola vez.");
+      const parts = []; A.parts.forEach((p) => { if (p[1] === "coffee or tea in the morning") parts.push(["what", "coffee"], ["link", "or"], ["what", "tea"], ["when", "in the morning"]); else parts.push(p); });
+      return { full, short: contractAll(full), parts, notes };
+    }
+    const q = type === "q";
+    let a = q ? youify(sd.a) : type === "neg" && sd.aNeg ? sd.aNeg : sd.a;
+    let b = sd.b ? (q ? youify(sd.b) : sd.b) : null;
+    const negOnB = type === "neg" && sd.negOn === "b";
+    if (type === "neg" && sd.bNeg) b = sd.bNeg;
+    const aTense = tense === "fut" && sd.aFut ? sd.aFut : tense;
+    const bT = sd.bTense[tense] || tense;
+    const A = clausePart(a, aTense, negOnB ? "aff" : type);
+    let B;
+    if (c.id === "to") B = { text: sd.b.purpose, parts: [["link", "to"], ["verb", "buy"], ["what", "some milk"]] };
+    else if (c.id === "and") {
+      // mismo sujeto: no se repite. En negativo se usa "or"; en pregunta y negativo, verbo base
+      const vb = type === "aff" ? (tense === "past" ? G().verbs.find((v) => v[0] === b.verb)[1] : b.verb) : b.verb;
+      B = { text: vb + (b.comp ? " " + b.comp : ""), parts: [["verb", vb], ["what", b.comp]] };
+    } else B = clausePart(b, bT === "fut" ? "will" : bT, negOnB ? "neg" : "aff");
+    let con = c.id === "and" && type === "neg" ? "or" : c.id === "then" ? "and then" : c.id === "that" ? "(that)" : c.id === "assoon" ? "as soon as" : c.id === "although" ? "although" : c.en.split(" ")[0];
+    let full, parts;
+    if (c.id === "to") { full = capFirst(A.text) + " " + B.text; parts = A.parts.concat(B.parts); }
+    else if (sd.first) {
+      full = capFirst(con) + " " + B.text + ", " + A.text; parts = [["link", capFirst(con)]].concat(B.parts, [["link", ","]], A.parts);
+    } else {
+      full = capFirst(A.text) + (["but", "so"].includes(c.id) ? ", " : " ") + con + " " + B.text; parts = A.parts.concat([["link", con]], B.parts);
+    }
+    full = full.replace(/\s+/g, " ").replace(" (that) ", " ") + (q ? "?" : ".");
+    if (c.id === "that") parts = parts.map((p) => (p[1] === "(that)" ? ["link", "(that)"] : p));
+    // ¿Por qué cambia así?
+    const timeLike = ["when", "if", "before", "after", "while", "until", "assoon", "unless"].includes(c.id);
+    if (tense === "pres") notes.push(`<b>Presente:</b> algo que pasa normalmente (hábito).${c.id === "if" ? " Las dos partes en presente: “cada vez que…”." : ""}`);
+    if (tense === "past") notes.push(c.id === "while" ? "<b>Pasado:</b> la acción larga (la que va con <b>while</b>) va en pasado continuo: <b>was / were + -ing</b>." : "<b>Pasado:</b> las dos acciones ya pasaron, así que <b>las dos partes van en pasado</b>.");
+    if (tense === "fut") notes.push(timeLike ? `<b>Futuro:</b> la parte principal lleva <b>will</b> ('ll), pero ⚠️ la parte con <b>${c.en.split(" / ")[0]}</b> va en <b>PRESENTE</b> (nunca “${c.en.split(" / ")[0]} I will…”). En español decimos “cuando llegue”; en inglés, presente.` : c.id === "so" ? "<b>Futuro:</b> la causa va en presente y la consecuencia con <b>going to</b> (un plan que decides por esa causa)." : c.id === "that" ? "<b>Futuro:</b> “I think” queda en presente; lo que crees que va a pasar va con <b>will</b>." : "<b>Futuro:</b> <b>will</b> ('ll) + verbo base.");
+    if (type === "aff") notes.push(tense === "fut" ? "<b>Afirmativa:</b> sujeto + will + verbo." : "<b>Afirmativa:</b> sujeto + verbo, sin ayudante.");
+    if (type === "neg") notes.push(c.id === "and" ? "<b>Negativa:</b> con dos acciones negadas, <b>and</b> se cambia por <b>or</b> (= ni). El sujeto se dice una vez y el segundo verbo va en forma base." : negOnB ? `<b>Negativa:</b> el “no” va en la parte que lo necesita, después de <b>${con}</b>. El conector no cambia.` : `<b>Negativa:</b> el “no” va en la parte principal (<b>${tense === "pres" ? (["he", "she", "it"].includes(a.subj) ? "doesn't" : "don't") : tense === "past" ? "didn't" : "won't"}</b> + verbo base). El conector y la otra parte no cambian.`);
+    if (q) notes.push(`<b>Pregunta:</b> solo la parte principal se vuelve pregunta: el ayudante (<b>${tense === "pres" ? "do / does" : tense === "past" ? "did" : "will"}</b>) va antes del sujeto. La parte con <b>${con.replace(/[()]/g, "")}</b> se queda como afirmación.`);
+    if (c.id === "and" && type === "aff") notes.push("Mismo sujeto en las dos acciones: <b>no se repite</b> (I cook dinner and <s>I</s> watch a movie). Repetirlo suena a aprendiz.");
+    if (c.id === "that") notes.push("El <b>that</b> se puede quitar, y al hablar los nativos casi siempre lo quitan.");
+    if (c.id === "until" && type === "neg") notes.push("<b>not … until</b> = no … hasta que: la acción (irte) pasa justo cuando pasa lo otro. Por eso aquí se usa <b>leave</b> (algo que pasa en un momento) y no wait.");
+    let alt = "";
+    if (sd.first) { alt = capFirst(A.text) + " " + con + " " + B.text + (q ? "?" : "."); notes.push(`<b>Comas:</b> si empiezas con <b>${con}</b>, va una coma entre las dos partes. Si el conector va en el medio, sin coma.`); }
+    return { full, short: contractAll(full), parts, notes, alt: alt ? alt.replace(/\s+/g, " ") : "" };
+  }
+  // Mastery por conector y por tipo de capacidad: reconocer (rec), construir (prod), regla (rule), hablar (speak)
+  function connStat(id) { S.mastery = S.mastery || {}; return (S.mastery[id] = S.mastery[id] || { rec: [0, 0], prod: [0, 0], rule: [0, 0], speak: [0, 0], last: null }); }
+  function recordConn(id, kind, ok) {
+    const st = connStat(id); st[kind][ok ? 0 : 1]++; st.last = today();
+    const sk = kind === "rec" ? "grammar" : kind === "speak" ? "speaking" : "writing"; const k = S.skillStats[sk] || (S.skillStats[sk] = [0, 0]); k[ok ? 0 : 1]++;
+    const dl = dayLog(); if (ok) dl.r = (dl.r || 0) + 1; else dl.w = (dl.w || 0) + 1; dl.connEx = (dl.connEx || 0) + 1;
+  }
+  function connLevel(id) {
+    const st = (S.mastery || {})[id]; if (!st) return { label: "Nuevo", cls: "", pct: 0 };
+    const r = ["rec", "prod", "rule", "speak"].reduce((n, k) => n + st[k][0], 0), w = ["rec", "prod", "rule", "speak"].reduce((n, k) => n + st[k][1], 0);
+    const p = pct(r, w) || 0; const built = st.prod[0] + st.rule[0] + st.speak[0];
+    if (r + w >= 6 && p >= 80 && built >= 3) return { label: "Dominado", cls: "good", pct: p };
+    return { label: `Practicando · ${p}%`, cls: p < 60 ? "bad" : "mid", pct: p };
+  }
+  const connWord = (c) => c.en.split(" / ")[0].replace(/ \(.*\)$/, "");
+  const normAns = (t) => String(t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  function connList() {
+    const fns = window.CONNECTOR_FNS; const lv = LEVELS.indexOf(currentLevel());
+    const groups = {}; CN().forEach((c) => { (groups[c.fn] = groups[c.fn] || []).push(c); });
+    const dom = CN().filter((c) => connLevel(c.id).label === "Dominado").length;
+    return `<section class="card"><h2>¿Por qué los conectores son tan importantes?</h2>
+        <p>Los conectores son el <b>pegamento</b> del inglés: unen ideas cortas en oraciones naturales. Cada uno tiene una <b>función</b> (sumar, contrastar, dar la razón…) y algunos <b>cambian las reglas de los tiempos</b>. Por ejemplo, con <i>when</i> o <i>if</i>, el futuro va en presente: <i>When I <b>get</b> home, I'll call you</i>.</p>
+        <p class="muted">Cada conector te explica qué hace, dónde va, por qué, y cómo cambia la oración en presente, pasado y futuro, en afirmativa, negativa y pregunta.</p>
+        <div class="row"><button class="btn primary" data-action="connPractice">🎯 Practicar conectores (8 ejercicios)</button><button class="btn" data-action="openCompress">🗜 Cómo hablan los nativos</button></div>
+        <p class="muted small">Dominas <b>${dom} de ${CN().length}</b> conectores.</p></section>
+      ${Object.entries(fns).filter(([k]) => groups[k]).map(([k, [ic, name]]) => `<section class="card"><h3 class="fn-h">${ic} ${esc(name)}</h3><div class="hub">${groups[k].map((c) => { const m = connLevel(c.id); const hard = LEVELS.indexOf(c.level) > lv + 1;
+        return `<button class="hub-tile" data-action="openConn" data-id="${c.id}"><span class="conn-en">${esc(c.en)}</span><span><b>${esc(c.es)}</b><small>${c.level}${hard ? " · más adelante" : ""} · <span class="pill ${m.cls}">${esc(m.label)}</span></small></span></button>`; }).join("")}</div></section>`).join("")}`;
+  }
+  function connDetail(c) {
+    const mx = (ctx.mx = ctx.mx && ctx.mx.id === c.id ? ctx.mx : { id: c.id, tense: "pres", type: "aff" });
+    const r = connectorSentence(c, mx.tense, mx.type);
+    const m = connLevel(c.id); const st = (S.mastery || {})[c.id];
+    return `<section class="card"><button class="link" data-action="connBack">← Todos los conectores</button>
+        <h2><span class="conn-en big">${esc(c.en)}</span> = ${esc(c.es)} <span class="pill ${m.cls}">${esc(m.label)}</span></h2>
+        <p class="muted">${window.CONNECTOR_FNS[c.fn][0]} ${esc(window.CONNECTOR_FNS[c.fn][1])} · Nivel ${c.level}</p>
+        <div class="an"><div class="an-row"><span>🎯</span><div><b>Qué hace:</b> ${c.what}</div></div>
+          <div class="an-row"><span>📍</span><div><b>Dónde va:</b> ${c.where}</div></div>
+          <div class="an-row"><span>💡</span><div><b>Por qué:</b> ${c.why}</div></div>
+          <div class="an-row tip"><span>⏱</span><div><b>Con los tiempos:</b> ${c.tense}</div></div></div></section>
+      ${!c.seed ? "" : `<section class="card"><h2>🔄 Mira cómo cambia la oración</h2><p class="muted">Elige el tiempo y el tipo de frase. La app arma la oración y te dice qué cambió y por qué.</p>
+        <div class="seg">${TENSE3.map(([k, n]) => `<button class="${mx.tense === k ? "on" : ""}" data-action="mxSet" data-k="tense" data-v="${k}">${n}</button>`).join("")}</div>
+        <div class="seg">${TYPE3.map(([k, n]) => `<button class="${mx.type === k ? "on" : ""}" data-action="mxSet" data-k="type" data-v="${k}">${n}</button>`).join("")}</div>
+        ${r.unavailable ? `<div class="an-row tip"><span>ℹ️</span><div>${r.unavailable}</div></div>` : `<div class="result"><div class="big-sent"><button class="icon" data-action="say" data-text="${esc(r.short)}" aria-label="Escuchar">🔊</button> ${esc(r.full)}</div>
+          ${r.short !== r.full ? `<p>🗣 <b>Al hablar:</b> ${esc(r.short)}</p>` : ""}
+          ${chips(r.parts.filter((p) => p[1]))}
+          <ul class="why-list">${r.notes.map((n) => `<li>${n}</li>`).join("")}</ul>
+          ${r.alt ? `<p class="muted">También se puede decir: <b>${esc(r.alt)}</b> <button class="icon" data-action="say" data-text="${esc(contractAll(r.alt))}">🔊</button></p>` : ""}</div>`}
+      </section>`}
+      <section class="card"><h2>❌ ✅ ❓ En cada tipo de frase</h2>
+        <div class="an"><div class="an-row"><span>❌</span><div><b>Negativa:</b> ${c.forms.neg}</div></div><div class="an-row"><span>❓</span><div><b>Pregunta:</b> ${c.forms.q}</div></div></div>
+        <h3>Ejemplos reales</h3>${c.examples.map(([en, es]) => `<div class="starter"><button class="icon" data-action="say" data-text="${esc(en)}">🔊</button><div><b>${annotate(en)}</b><div class="muted">${esc(es)}</div></div></div>`).join("")}
+        <h3>🇺🇸 Cómo lo dicen los nativos</h3><p>${c.native}</p>
+        <h3>⚠️ Errores típicos</h3><div class="mistakes">${c.mistakes.map(([bad, good, why]) => `<div class="mk"><div class="bad-l">❌ ${esc(bad)}</div><div class="good-l">✅ ${esc(good)}</div><div class="muted">${esc(why)}</div></div>`).join("")}</div></section>
+      <section class="card"><h2>💪 Ahora te toca a ti</h2><p>Practica solo <b>${esc(c.en)}</b>: elegir, unir oraciones, cambiar el tiempo y decirlo tú.</p>
+        ${st ? `<p class="muted small">Tu registro: reconocer ${st.rec[0]}/${st.rec[0] + st.rec[1]} · construir ${st.prod[0]}/${st.prod[0] + st.prod[1]} · aplicar la regla ${st.rule[0]}/${st.rule[0] + st.rule[1]} · hablar ${st.speak[0]}/${st.speak[0] + st.speak[1]}</p>` : ""}
+        <button class="btn primary big" data-action="connPractice" data-id="${c.id}">🎯 Practicar “${esc(c.en)}”</button></section>`;
+  }
+  // Ejercicios: elegir (reconocer), unir (construir), transformar (aplicar la regla), comprimir (nativo), hablar
+  function connItems(onlyId) {
+    const lv = LEVELS.indexOf(currentLevel());
+    let pool = CN().filter((c) => (onlyId ? c.id === onlyId : LEVELS.indexOf(c.level) <= Math.max(1, lv + 1)));
+    if (!onlyId) {
+      const score = (c) => { const m = (S.mastery || {})[c.id]; if (!m) return 1; const r = ["rec", "prod", "rule", "speak"].reduce((n, k) => n + m[k][0], 0), w = ["rec", "prod", "rule", "speak"].reduce((n, k) => n + m[k][1], 0); return 2 - (r + 1) / (r + w + 2) - (m.last === today() ? 0.4 : 0); };
+      pool = pool.map((c) => ({ c, s: score(c) + Math.random() * 0.6 })).sort((x, y) => y.s - x.s).map((x) => x.c).slice(0, 5);
+    }
+    const kinds = onlyId ? ["choose", "join", "transform", "choose", "speak", "join", "transform", "speak"] : ["choose", "join", "transform", "compress", "choose", "speak", "join", "transform"];
+    return kinds.map((k, i) => {
+      const c = pool[i % pool.length];
+      if (k === "choose") { const [s, ans, dis, why] = c.choose[Math.floor(Math.random() * c.choose.length)]; return { k, c, s, ans, opts: shuffle([ans, ...dis]), why }; }
+      if (k === "join") { const [s1, s2, acc, es] = c.join[Math.floor(Math.random() * c.join.length)]; return { k, c, s1, s2, acc, es }; }
+      if (k === "speak") { const [es, model] = c.speak[Math.floor(Math.random() * c.speak.length)]; return { k, c, es, model }; }
+      if (k === "compress") { const cp = window.COMPRESS[Math.floor(Math.random() * window.COMPRESS.length)]; const [before, after] = cp.pairs[Math.floor(Math.random() * cp.pairs.length)]; return { k, c, cp, before, after }; }
+      // transformar: de una forma a otra, generadas por el motor
+      const opts = []; TENSE3.forEach(([t]) => TYPE3.forEach(([ty]) => { const r = connectorSentence(c, t, ty); if (!r.unavailable) opts.push({ t, ty, r }); }));
+      if (opts.length < 2) { const [s, ans, dis, why] = c.choose[0]; return { k: "choose", c, s, ans, opts: shuffle([ans, ...dis]), why }; }
+      const from = opts.find((o) => o.t === "pres" && o.ty === "aff") || opts[0];
+      const others = opts.filter((o) => o !== from); const to = others[Math.floor(Math.random() * others.length)];
+      return { k: "transform", c, from, to };
+    });
+  }
+  function connPracticeView() {
+    const P = ctx.cp; const head = `<div class="row between"><b>🎯 Práctica de conectores${P.only ? ": " + esc(CN().find((x) => x.id === P.only).en) : ""}</b><button class="link small" data-action="connQuit">Salir</button></div>
+      <div class="kq-dots">${P.items.map((_, j) => `<span class="${j < P.i ? "d" : j === P.i ? "n" : ""}"></span>`).join("")}</div>`;
+    if (P.i >= P.items.length) {
+      const ok = P.res.filter((x) => x).length;
+      return `<section class="card">${head}<h2>Resultado: ${ok} de ${P.items.length}</h2><p class="muted">Lo que fallaste quedó en tus tarjetas, con la explicación, para repasarlo.</p><button class="btn primary big" data-action="connEnd">Terminar</button></section>`;
+    }
+    const it = P.items[P.i]; const fb = P.fb;
+    const kindName = { choose: "Elige el conector · <i>reconocer</i>", join: "Une las dos oraciones · <i>construir</i>", transform: "Cambia la oración · <i>aplicar la regla</i>", compress: "Dilo como un nativo · <i>comprimir</i>", speak: "Dilo tú · <i>hablar</i>" }[it.k];
+    let body = "";
+    if (it.k === "choose") body = `<p class="q big-q">${esc(it.s).replace("___", "<span class='blank'>___</span>")}</p>
+      <div class="options">${it.opts.map((o) => `<button class="opt ${fb ? (o === it.ans ? "right" : o === fb.pick ? "wrong" : "") : ""}" ${fb ? "disabled" : ""} data-action="cpChoose" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+    else if (it.k === "join") body = `<div class="join-pair"><div>1️⃣ ${esc(it.s1)}</div><div>2️⃣ ${esc(it.s2)}</div></div><p>Únelas en una sola oración usando <b>${esc(connWord(it.c))}</b>. <span class="muted">(${esc(it.es)})</span></p>`;
+    else if (it.k === "transform") body = `<p class="muted">Esta oración está en <b>${TENSE3.find((x) => x[0] === it.from.t)[1]} · ${TYPE3.find((x) => x[0] === it.from.ty)[1]}</b>:</p>
+      <div class="big-sent"><button class="icon" data-action="say" data-text="${esc(it.from.r.short)}">🔊</button> ${esc(it.from.r.full)}</div>
+      <p>👉 Cámbiala a: <b class="pill">${TENSE3.find((x) => x[0] === it.to.t)[1]}</b> <b class="pill">${TYPE3.find((x) => x[0] === it.to.ty)[1]}</b></p>`;
+    else if (it.k === "compress") body = `<p class="muted">${esc(it.cp.title)}: ${esc(it.cp.why)}</p><div class="big-sent">📘 ${esc(it.before)}</div><p>👉 Escríbela como la diría un nativo de EE. UU. al hablar.</p>`;
+    else body = `<p class="q big-q">🇪🇸 ${esc(it.es)}</p><p class="muted">Dilo <b>en voz alta</b> en inglés usando <b>${esc(connWord(it.c))}</b>, y luego escríbelo o díctalo con el 🎤 del teclado.</p>`;
+    const needsText = it.k !== "choose";
+    return `<section class="card cp">${head}<p class="cp-kind">${kindName}</p>${body}
+      ${needsText && !fb ? `<form data-form="cpAnswer" class="cp-form"><textarea name="t" rows="2" autocomplete="off" autocapitalize="sentences" placeholder="Escribe en inglés (o dicta con el 🎤 del teclado)"></textarea><button class="btn primary">Comprobar</button></form>
+        <button class="link small" data-action="cpSkip">No sé: muéstrame la respuesta</button>` : ""}
+      ${fb ? `<div class="kq-fb ${fb.ok ? "ok" : fb.close ? "mid" : "no"}"><b>${fb.ok ? "✅ ¡Correcto!" : fb.close ? "🟡 Casi." : "❌ Revisa la respuesta:"}</b>
+        ${fb.yours ? `<div>Tú: “${esc(fb.yours)}”</div>` : ""}<div class="kq-better"><button class="icon" data-action="say" data-text="${esc(fb.correct)}">🔊</button> 🇺🇸 <b>${annotate(fb.correct)}</b></div>
+        <div class="kq-why">${fb.why}</div></div>
+        <button class="btn primary big" data-action="cpNext">${P.i + 1 < P.items.length ? "Siguiente →" : "Ver resultado"}</button>` : ""}
+    </section>`;
+  }
+  function cpCheck(text) {
+    const P = ctx.cp; const it = P.items[P.i]; const t = (text || "").trim(); const n = normAns(t);
+    let ok = false, close = false, correct = "", why = "", kind = "prod";
+    if (it.k === "join") { ok = it.acc.some((a) => normAns(a) === n); close = !ok && it.acc.some((a) => similarity(a, t) >= 80); correct = prettyAns(it.acc[0]); why = it.c.where; kind = "prod"; }
+    else if (it.k === "transform") { const tgt = it.to.r; ok = [tgt.full, tgt.short, tgt.alt, contractAll(tgt.alt || "")].filter(Boolean).some((x) => normAns(x) === n); close = !ok && similarity(tgt.full, t) >= 80; correct = tgt.short; why = "<ul class='why-list'>" + tgt.notes.map((x) => `<li>${x}</li>`).join("") + "</ul>"; kind = "rule"; }
+    else if (it.k === "compress") { const alts = it.after.split(" / "); ok = alts.some((a) => normAns(a) === n || normAns(a.split(" — ").pop()) === n); close = !ok && alts.some((a) => similarity(a, t) >= 75); correct = it.after; why = `<b>${esc(it.cp.title)}:</b> ${esc(it.cp.why)} <span class="muted">(${esc(it.cp.use)})</span>`; kind = "prod"; }
+    else if (it.k === "speak") { const sim = similarity(it.model, t); const word = connWord(it.c).toLowerCase(); const has = normAns(t).includes(normAns(word)); ok = has && sim >= 55 && words(t).length >= 4; close = !ok && has && words(t).length >= 3; correct = it.model; why = ok ? `¡Bien! Usaste <b>${esc(word)}</b>. Compara con la versión modelo y repítela en voz alta.` : has ? "Usaste el conector, pero revisa el resto de la oración comparándola con el modelo." : `Te faltó usar <b>${esc(word)}</b>. Repite la versión modelo en voz alta.`; kind = "speak"; dayLog().speakingWords += words(t).length; }
+    P.fb = { ok, close, yours: t, correct, why }; P.res.push(ok);
+    recordConn(it.c.id, kind, ok);
+    if (!ok) addCard("conn", correct, `🔗 ${it.c.en.split(" / ")[0]} (${it.c.es})${it.es ? ": " + it.es : ""}`, it.k === "transform" ? `Cámbiala a ${TENSE3.find((x) => x[0] === it.to.t)[1]} ${TYPE3.find((x) => x[0] === it.to.ty)[1]}` : "🔗 Práctica de conectores");
+    save(); rerenderKeepScroll(); speak(correct);
+  }
+  const prettyAns = (a) => { let s = a.replace(/\bi\b/g, "I").replace(/\bim\b/g, "I'm").replace(/\bill\b/g, "I'll").replace(/\bdont\b/g, "don't").replace(/\bdidnt\b/g, "didn't").replace(/\bits\b/g, "it's").replace(/\bwell\b(?= (stay|be))/g, "we'll").replace(/\byoure\b/g, "you're").replace(/\bcali\b/g, "Cali").replace(/\bmiami\b/g, "Miami"); return s.charAt(0).toUpperCase() + s.slice(1) + "."; };
+  function compressPage() {
+    return `<section class="card"><button class="link" data-action="connBack">← Conectores</button><h2>🗜 Cómo hablan los nativos: oraciones comprimidas</h2>
+      <p>Lo que más escuchas con nativos no es la oración “de libro”, sino su versión <b>comprimida</b>: palabras unidas, palabras que se quitan y respuestas cortas. Aquí ves cada regla, <b>por qué</b> se hace y <b>cuándo</b> está bien usarla.</p></section>
+      ${window.COMPRESS.map((cp) => `<section class="card"><h3>${esc(cp.title)}</h3><p>${esc(cp.why)}</p>
+        ${cp.pairs.map(([b, a]) => `<div class="cmp"><div class="nlearner">📘 ${esc(b)}</div><div class="nnative"><button class="icon" data-action="say" data-text="${esc(a.split(" / ")[0])}">🔊</button> 🇺🇸 <b>${esc(a)}</b></div></div>`).join("")}
+        <p class="muted small">✔ ${esc(cp.use)}</p></section>`).join("")}
+      <section class="card"><button class="btn primary big" data-action="connPractice">🎯 Practicar (incluye ejercicios de comprimir)</button></section>`;
+  }
+  function connPage() {
+    if (window.__EC_TEST) window.__EC_TEST.ctx = ctx;
+    if (ctx.cp) return connPracticeView();
+    if (ctx.compress) return compressPage();
+    if (ctx.conn) { const c = CN().find((x) => x.id === ctx.conn); if (c) return connDetail(c); }
+    return connList();
   }
 
   // ───────────────────────── 🎮 Juegos multisensoriales: imagen · sonido · escritura · emparejar ─────────────────────────
@@ -2137,6 +2361,24 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         Object.assign(S.settings, old); break;
       }
       case "gtab": ctx.gtab = el.dataset.t === "hub" ? null : el.dataset.t; ctx.verb = null; ctx.topic = null; render(); window.scrollTo(0, 0); break;
+      case "openConn": ctx.conn = el.dataset.id; ctx.mx = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
+      case "connBack": ctx.conn = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
+      case "openCompress": ctx.compress = true; ctx.conn = null; render(); window.scrollTo(0, 0); break;
+      case "mxSet": ctx.mx[el.dataset.k] = el.dataset.v; rerenderKeepScroll(); { const c = CN().find((x) => x.id === ctx.conn); const r = c && connectorSentence(c, ctx.mx.tense, ctx.mx.type); if (r && !r.unavailable) speak(r.short); } break;
+      case "connPractice": ctx.gtab = "conn"; ctx.cp = { only: el.dataset.id || null, items: connItems(el.dataset.id || null), i: 0, res: [], fb: null }; render(); window.scrollTo(0, 0); break;
+      case "connQuit": ctx.cp = null; render(); break;
+      case "cpChoose": {
+        const P = ctx.cp; const it = P.items[P.i]; if (P.fb) break; const ok = el.dataset.v === it.ans;
+        P.fb = { ok, pick: el.dataset.v, correct: it.s.replace("___", it.ans), why: esc(it.why) + `<br><span class="muted">${it.c.where}</span>` }; P.res.push(ok);
+        recordConn(it.c.id, "rec", ok); if (!ok) addCard("conn", it.s.replace("___", it.ans), `🔗 Completa con el conector: ${it.s}`, it.why); save(); rerenderKeepScroll(); speak(it.s.replace("___", it.ans)); break;
+      }
+      case "cpSkip": cpCheck(""); break;
+      case "cpNext": ctx.cp.i++; ctx.cp.fb = null; rerenderKeepScroll(); window.scrollTo(0, 0); break;
+      case "connEnd": {
+        const P = ctx.cp; const ok = P.res.filter((x) => x).length; const xpBefore = dayXP(S.log[today()]);
+        const lg = dayLog(); lg.connS = (lg.connS || 0) + 1; touchStreak(); save(); ctx.cp = null; render();
+        celebrate({ icon: "🔗", title: "¡Práctica de conectores terminada!", sub: `${ok} de ${P.items.length} correctas. Lo que fallaste está en tus tarjetas.`, xpBefore, closeLabel: "Ver conectores" }); break;
+      }
       case "gcat": ctx.gcat = el.dataset.c; rerenderKeepScroll(); break;
       case "gameStart": startGame(el.dataset.m, ctx.gcat || "food"); render(); window.scrollTo(0, 0); break;
       case "gameQuit": ctx.game = null; render(); break;
@@ -2261,7 +2503,7 @@ Muestra cómo hablan de verdad en Estados Unidos sobre este tema, en lenguaje co
       case "vfilter": ctx.vfilter = el.dataset.f; render(); break;
       case "studyFiltered": {
         const f = ctx.vfilter || "all"; let n = 0;
-        Object.values(S.cards).forEach((c) => { const ok = f === "all" ? true : f === "learning" ? c.box < 4 && !c.mistake : f === "mistakes" ? !!c.mistake : f === "mine" ? ["custom", "conv", "real", "verb", "topic"].includes(c.unitId) : c.box >= 4; if (ok && c.due > today()) { c.due = today(); n++; } });
+        Object.values(S.cards).forEach((c) => { const ok = f === "all" ? true : f === "learning" ? c.box < 4 && !c.mistake : f === "mistakes" ? !!c.mistake : f === "mine" ? ["custom", "conv", "real", "verb", "topic", "conn"].includes(c.unitId) : c.box >= 4; if (ok && c.due > today()) { c.due = today(); n++; } });
         save(); ctx.tab = "today"; render(); toast(n ? `${n} tarjetas añadidas al repaso de hoy` : "Ya estaban en tu repaso de hoy"); break;
       }
       case "delCard": {
@@ -2638,6 +2880,7 @@ Responde EXACTAMENTE con este formato:
       } catch (err) { ctx.kb = { es }; toast(err.message); }
       rerenderKeepScroll(); return;
     }
+    if (kind === "cpAnswer") { const t = (fd.get("t") || "").trim(); if (!t) { toast("Escribe tu respuesta, o toca “No sé”"); return; } cpCheck(t); return; }
     if (kind === "gSpell") {
       const g = ctx.game; const it = g.items[g.i].it; const t = (fd.get("t") || "").trim().toLowerCase().replace(/^(a|an|the)\s+/, "");
       if (!t) return; gameAnswer(t === it[0].toLowerCase(), t); return;

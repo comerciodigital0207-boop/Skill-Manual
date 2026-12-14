@@ -72,3 +72,11 @@ En la pestaña Hablar, Kate hace preguntas en voz alta sobre tu vida (20 pregunt
 - **Juegos de imágenes y sonidos:** 130 palabras con imagen en 9 temas (comida, animales, casa, ropa, ciudad, clima, personas, emociones, acciones). 4 juegos: Mira y elige, Escucha y toca, Escucha y escribe, Empareja. Las palabras falladas pasan a tus tarjetas con su imagen.
 - **Lecturas cortas ilustradas:** 5 historias (A1–A2) con audio de toda la historia o frase por frase, modo lento, traducción por frase, verbos tocables y preguntas de comprensión.
 - El botón Continuar de Hoy incluye un juego y una lectura cada día.
+
+## 🔗 Conectores: cómo unir oraciones
+En **📚 Aprender → 🔗 Conectores**: 18 conectores (and, but, or, because, so, when, if, before, after, while, until, as soon as, although, unless, to, that, who/which, then).
+- **Entender:** qué hace cada uno, dónde va, por qué, y qué regla de tiempos cambia (p. ej. con *when/if/before/until* el futuro va en presente).
+- **Ver cómo cambia:** elige presente/pasado/futuro y afirmativa/negativa/pregunta; la app arma la oración, la muestra en piezas de colores, en versión hablada (contracciones) y explica qué cambió y por qué.
+- **Comprimir como nativo:** 9 reglas (contracciones, quitar *that*, quitar el sujeto repetido, respuestas cortas, *me too / so do I*, *who/which*, reducir, *question tags*).
+- **Producir (obligatorio):** práctica de 8 ejercicios — elegir, unir dos oraciones, cambiar tiempo/tipo, comprimir y decirlo tú. Prioriza los conectores que menos dominas; lo que fallas va a tus tarjetas. Forma parte del botón **Continuar** de cada día.
+- **Dominio por conector:** se marca *Dominado* con ≥6 respuestas, ≥80 % de acierto y ≥3 oraciones construidas.
