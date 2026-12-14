@@ -9,7 +9,8 @@
   const TEACHER = "Kate";      // profesora nativa (personaje de la app)
   const PASS = 80;             // % mínimo para aprobar una unidad (dominio antes de avanzar)
   const DAILY_XP = 60;         // meta diaria de puntos
-  const LOCK_DUE = 10;         // con tantas tarjetas pendientes, primero repaso
+  const LOCK_DUE = 10;         // con tantas tarjetas atrasadas, primero repaso
+  const REVIEW_BATCH = 15;     // tanda diaria de repaso: suficiente para no olvidar, sin agotarte
 
   // ───────────────────────── Estado ─────────────────────────
   const defaults = () => ({
@@ -229,6 +230,8 @@
     S.cards[id] = { id, en: back, es: front, ex: "", unitId, box: 0, due: today(), mistake: true };
   }
   const overdueCards = () => Object.values(S.cards).filter((c) => c.due < today()).length;
+  const reviewLeft = () => Math.max(0, Math.min(dueCards().length, REVIEW_BATCH - ((S.log[today()] || {}).reviews || 0)));
+  const reviewOK = () => reviewLeft() === 0;
   const dueCards = () => Object.values(S.cards).filter((c) => c.due <= today()).sort((a, b) => (a.seen || 0) - (b.seen || 0));
   // Cuántos días tarda en volver la tarjeta con cada botón (sin cambiarla)
   // Nueva caja según el botón: Otra vez → 0 (hoy) · Difícil → no avanza (mín. 1 día) · Bien → +1 (mín. 3 días) · Fácil → +2 (mín. 7 días)
@@ -536,8 +539,7 @@
   // ¿Qué hago ahora? Una sola recomendación, en el orden del método
   function nextActivity() {
     const l = dayLog(); const due = dueCards().length; const u = curUnit(); const step = PLAN[S.progress.step];
-    if (overdueCards() >= LOCK_DUE || (due > 0 && !l.reviews)) return { icon: "🔁", label: `Repaso: ${due} tarjeta${due === 1 ? "" : "s"}`, why: "Primero repasas lo anterior para no olvidarlo. Son unos 5 minutos.", view: "review" };
-    if (!l.steps.length && !finished()) return { icon: step.icon, label: `Clase: ${u.title} · ${step.name}`, why: step.desc, view: "class" };
+    { const cur = todayPlan(l).find((x) => !x.done); if (cur) return { icon: cur.icon, label: cur.t, why: cur.why, view: cur.view, extra: cur.extra }; }
     const hw = S.homework.find((h) => h.status === "pending" && h.due <= today());
     if (hw) return { icon: "📝", label: "Entregar tu tarea", why: "Tienes una tarea que vence hoy o ya venció.", view: "homework", extra: { hwId: hw.id } };
     if (!l.scenes) {
@@ -629,6 +631,26 @@
     (function tick() { ctx2.clearRect(0, 0, W, H); ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.a += 0.2; ctx2.save(); ctx2.translate(p.x, p.y); ctx2.rotate(p.a); ctx2.fillStyle = p.c; ctx2.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx2.restore(); });
       if (++t < 90) requestAnimationFrame(tick); else ctx2.clearRect(0, 0, W, H); })();
   }
+  // Plan del día: 5 pasos en orden, cada uno sabe si ya está hecho
+  function todayPlan(log) {
+    const due = dueCards().length, u = curUnit(), step = PLAN[S.progress.step];
+    const nRev = Math.min(REVIEW_BATCH, due + (log.reviews || 0));
+    const lv = LEVELS.indexOf(currentLevel());
+    const sc = SCENES().find((x) => !(S.scenes || {})[x.id] && LEVELS.indexOf(x.level) <= lv + 1) || SCENES()[0];
+    const rd = lv <= 2 ? (window.READINGS || []).find((x) => !(S.reads || {})[x.id]) : null;
+    const listen = !log.scenes && sc ? { view: "speaking", extra: { stab: "real", sceneId: sc.id }, t: "Escucha: " + sc.title, d: "Una escena real de EE. UU.: escúchala, entiéndela y actúala" }
+      : rd && !log.reads ? { view: "guide", extra: { gtab: "read" }, t: "Lee y escucha: " + rd.title, d: "Una historia corta con audio y 3 preguntas" }
+      : { view: "guide", extra: { gtab: "games" }, t: "Juego de imágenes y sonidos", d: "Mira, escucha y escribe palabras" };
+    const items = [
+      { icon: "🔁", t: nRev ? `Repaso: ${nRev} tarjetas` : "Repaso", m: "5 min", d: nRev ? "Lo que aprendiste antes, en voz alta, para no olvidarlo" : "Hoy no tienes tarjetas pendientes", why: "Empieza siempre por aquí: repasar justo antes de olvidar es lo que fija el inglés.", done: reviewOK(), view: "review" },
+      { icon: step.icon, t: finished() ? "Clase" : `Clase: ${step.name}`, m: "10-15 min", d: finished() ? "Plan completo" : `${u.title} · ${u.grammar.name}`, why: "Aprendes el tema nuevo con el porqué de cada cosa.", done: log.steps.length > 0 || finished(), view: "class" },
+      { icon: "🔗", t: "Conectores", m: "5 min", d: "Une oraciones, cambia tiempos y dilo tú", why: "Así pasas de frases sueltas a hablar con fluidez.", done: !!log.connS, view: "guide", extra: { gtab: "conn" } },
+      { icon: "🎧", m: "5 min", why: "Entrenas el oído con inglés real de EE. UU.", done: !!(log.scenes || log.reads || log.games), ...listen },
+      { icon: "🗣", t: "Habla con " + TEACHER, m: "5 min", d: TEACHER + " te hace preguntas y tú respondes en voz alta", why: "Hablar todos los días es lo que te quita el miedo.", done: !!log.convs || (log.speakingWords || 0) >= 30, view: "speaking", extra: { stab: "kate" } },
+    ];
+    items.forEach((x, i) => { x.act = `data-action="planStep" data-i="${i}"`; });
+    return items;
+  }
   function viewToday() {
     const u = curUnit();
     const step = PLAN[S.progress.step];
@@ -645,9 +667,12 @@
     const pick = res[new Date().getDate() % res.length];
     const goalDone = dayXP(log) >= DAILY_XP;
 
-    const nx = nextActivity();
     const lp = levelProgress(currentLevel());
     const nextCan = (window.CAN_DO || {})[u.id];
+    const plan = todayPlan(log);
+    const cur = plan.find((x) => !x.done);
+    const doneN = plan.filter((x) => x.done).length;
+    const hwLate = pendingHw.find((h) => h.due <= t);
     return `
     <section class="card hero home">
       <div class="muted">${new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" })}</div>
@@ -655,34 +680,35 @@
       <div class="home-top">${ring(dayXP(log), DAILY_XP, "Puntos de hoy")}
         <div class="home-stats"><div class="hs"><span class="hs-n">🔥 ${S.streak.count}</span><span class="muted">días seguidos</span></div>
           <div class="hs"><span class="hs-n">${u.level} · ${lp.pct}%</span><span class="muted">del nivel ${u.level}</span></div>
-          <div class="hs"><span class="hs-n">${goalDone ? "✅" : "🎯"}</span><span class="muted">${goalDone ? "meta de hoy cumplida" : "meta de hoy: " + DAILY_XP + " ⚡"}</span></div></div></div>
-      ${pendingHw.length ? `<button class="btn small hw-chip" data-action="go" data-view="homework">📝 Tienes ${pendingHw.length} tarea${pendingHw.length > 1 ? "s" : ""} pendiente${pendingHw.length > 1 ? "s" : ""}${pendingHw.some((h) => h.due < t) ? " (atrasada)" : ""}</button>` : ""}
-      <button class="btn primary big continue" data-action="nextAct"><span>${nx.icon}</span> ${esc(nx.label)}</button>
-      <p class="muted center">${esc(nx.why)}</p>
+          <div class="hs"><span class="hs-n">${doneN}/${plan.length}</span><span class="muted">pasos de hoy</span></div></div></div>
     </section>
 
     ${currentLevel() === "A2" && !Object.keys(S.unitScores).some((k) => k.startsWith("a2")) ? `<section class="card hint">
       <b>¿Te sientes con muy poca base?</b> Te recomiendo empezar por <b>A1 · Fundamentos</b>: clases paso a paso desde cero, con el porqué de cada cosa.
       <button class="btn primary" data-action="changeLevel" data-level="A1">Empezar en A1</button></section>` : ""}
 
-    ${routineCard(log, due)}
+    <section class="card today-plan">
+      <div class="row between"><h2>📋 Tu clase de hoy</h2><span class="muted">unos 30 min</span></div>
+      <p class="muted">Toca el botón azul: la app te lleva paso a paso, en este orden.</p>
+      ${cur ? `<button class="btn primary big continue" ${cur.act}><span>▶</span> ${doneN ? "Seguir" : "Empezar"}: paso ${plan.indexOf(cur) + 1} · ${esc(cur.t)}</button>
+        <p class="muted center">${esc(cur.why)}</p>`
+      : `<div class="center"><div class="cel-icon">🏆</div><b>¡Terminaste la clase de hoy!</b><p class="muted">Si quieres más, avanza otro paso de tu clase o practica lo que quieras en 📚 Aprender.</p>
+        <button class="btn primary big" data-action="go" data-view="class">Una clase más</button></div>`}
+      <ol class="tsteps">${plan.map((x, i) => `<li class="tstep ${x.done ? "done" : x === cur ? "now" : ""}">
+        <button class="tstep-b" ${x.act}><span class="tnum">${x.done ? "✓" : i + 1}</span>
+        <span class="tbody"><b>${x.icon} ${esc(x.t)}</b><small>${esc(x.d)}</small></span><span class="tmin">${x.m}</span></button></li>`).join("")}</ol>
+      ${hwLate ? `<button class="btn small hw-chip" data-action="go" data-view="homework">📝 Además tienes una tarea ${hwLate.due < t ? "atrasada" : "para hoy"}: entrégala</button>` : ""}
+    </section>
 
+    <details class="more"><summary>Más: tu camino, tu profesora, marcador, lo de ayer, recomendados…</summary>
     <section class="card path-card" data-action="go" data-view="progress">
       <div class="row between"><h2>🗺 Mi camino · ${u.level}</h2><span class="muted">${lp.done}/${lp.us.length} unidades</span></div>
       ${pathNodes(u.level, false)}
       ${nextCan ? `<p>🔓 <b>Próximo logro:</b> ${esc(nextCan)}</p>` : ""}
     </section>
-
     ${teacherCard()}
-
-    <details class="more"><summary>Ver más: marcador, lo de ayer, recomendados…</summary>
     ${scoreboard(true)}
 
-    ${currentLevel() === "A2" && !Object.keys(S.unitScores).some((k) => k.startsWith("a2")) ? `<section class="card hint">
-      <b>¿Te sientes con muy poca base?</b> Te recomiendo empezar por <b>A1 · Fundamentos</b>: clases paso a paso desde cero, con el porqué de cada cosa.
-      <button class="btn primary" data-action="changeLevel" data-level="A1">Empezar en A1</button></section>` : ""}
-
-    ${routineCard(log, due)}
 
     ${prevLog ? `<section class="card">
       <h2>🧠 Lo que hiciste ${prev === addDays(t, -1) ? "ayer" : "la última vez (" + prev + ")"}</h2>
@@ -690,24 +716,6 @@
       ${prevLog.mistakes.length ? `<p class="muted">Errores que cometiste: ${prevLog.mistakes.slice(0, 3).map((m) => `<span class="pill bad">${esc(m.q || m.front || "")}</span>`).join(" ")}</p>` : ""}
       <button class="btn" data-action="warmup">⚡ Calentamiento: 5 preguntas de lo de ${prev === addDays(t, -1) ? "ayer" : "la última vez"}</button>
     </section>` : ""}
-
-    <section class="card accent">
-      <div class="muted">Tu siguiente clase</div>
-      ${finished() ? `<h2>🏆 ¡Completaste todo el plan hasta C1!</h2><p>Sigue con repaso, speaking con IA y contenido real (podcasts, series sin subtítulos).</p>` : `
-      <h2>${step.icon} ${esc(u.title)} · ${step.name}</h2>
-      <p>${esc(u.grammar.name)} — <span class="muted">${step.desc}</span></p>
-      <div class="steps">${PLAN.map((p, i) => `<span class="dot ${i < S.progress.step ? "done" : i === S.progress.step ? "now" : ""}" title="${p.name}">${p.icon}</span>`).join("")}</div>
-      <button class="btn primary big" data-action="go" data-view="class">Empezar clase</button>`}
-    </section>
-
-    <section class="grid2">
-      <div class="card tile" data-action="go" data-view="review">
-        <div class="big-n">${due}</div><div>tarjetas para repasar hoy</div>
-      </div>
-      <div class="card tile" data-action="go" data-view="homework">
-        <div class="big-n">${pendingHw.length}</div><div>tareas pendientes${pendingHw.some((h) => h.due < t) ? ' <span class="pill bad">atrasada</span>' : ""}</div>
-      </div>
-    </section>
 
     ${weak.length ? `<section class="card">
       <h2>🎯 Dónde debes repasar</h2>
@@ -725,7 +733,9 @@
         <a class="btn small" target="_blank" rel="noopener" href="${ytLink(u.yt)}">▶ Video del tema: ${esc(u.grammar.name)}</a>
       </div>
       <p class="muted">Tip: escucha 10-15 min al día. Primero con subtítulos en inglés, luego sin ellos.</p>
-    </section></details>`;
+    </section>
+    <section class="card"><h2>🩺 ¿Funciona el micrófono y el profesor IA?</h2><p class="muted">Pruébalo con tu cuenta en un minuto.</p>
+      <button class="btn" data-action="openDiag">Probar mi app</button></section></details>`;
   }
 
   // ───────────────────────── MÉTODO: rutina diaria ─────────────────────────
@@ -768,9 +778,9 @@
       <div class="steps">${PLAN.map((p, i) => `<span class="dot ${i < S.progress.step ? "done" : i === S.progress.step ? "now" : ""}">${p.icon}</span>`).join("")}</div>
     </section>`;
     const due = overdueCards();
-    if (due >= LOCK_DUE) {
+    if (due >= LOCK_DUE && !reviewOK()) {
       return head + `<section class="card lock"><div class="teacher-line"><span class="avatar">👩‍🏫</span><div><b>${TEACHER}:</b> “Stop! First, your review.”
-        <div class="muted">Tienes <b>${due}</b> tarjetas atrasadas de días anteriores. Lo que no repasas se olvida: la clase nueva se abre cuando bajes de ${LOCK_DUE}.</div></div></div>
+        <div class="muted">Tienes <b>${due}</b> tarjetas atrasadas de días anteriores. Lo que no repasas se olvida: la clase se abre cuando termines el repaso de hoy (${reviewLeft()} tarjetas).</div></div></div>
         <button class="btn primary big" data-action="go" data-view="review">Ir al repaso</button></section>`;
     }
     const body = { learn: stepLearn, practice: stepPractice, listen: stepListen, speak: stepSpeak, test: stepTest }[step.key](u);
@@ -795,7 +805,7 @@
     const yest = addDays(t, -1);
     const yestPlanned = S.settings.days.includes(new Date(yest + "T12:00:00").getDay());
     if (yestPlanned && dayXP(S.log[yest]) < 20 && Object.keys(S.log).length > 1) msgs.push(["bad", "Ayer no estudiaste. Hoy no hay excusas: completa la rutina entera y recupera el ritmo."]);
-    if (due >= LOCK_DUE) msgs.push(["bad", `Tienes ${due} tarjetas atrasadas. Tu clase nueva está bloqueada hasta que hagas el repaso.`]);
+    if (due >= LOCK_DUE && !reviewOK()) msgs.push(["bad", `Tienes ${due} tarjetas atrasadas. Tu clase nueva está bloqueada hasta que hagas el repaso.`]);
     const late = S.homework.filter((h) => h.status === "pending" && h.due < t);
     if (late.length) msgs.push(["bad", `Tu tarea de “${C[unitIndex(late[0].unitId)].title}” está atrasada. Sin tarea no puedes presentar el examen de la unidad.`]);
     const weak = weakTopics(1)[0];
@@ -1149,6 +1159,13 @@
       return `<section class="card hero"><h1>🔁 Repaso</h1><p>${total ? "¡Al día! No tienes tarjetas pendientes hoy. 🎉" : "Aún no tienes tarjetas. Haz tu primera clase y se crearán automáticamente."}</p>
         <p class="muted">Total de tarjetas: ${total} · Dominadas (caja ≥4): ${Object.values(S.cards).filter((c) => c.box >= 4).length}</p></section>` + mistakesBlock();
     }
+    if (reviewOK() && !ctx.moreRev && !ctx.flip) {
+      const nx = nextActivity();
+      return `<section class="card hero center"><div class="cel-icon">✅</div><h1>Repaso de hoy listo</h1>
+        <p>Repasaste ${dayLog().reviews} tarjetas. Con eso basta por hoy: las otras <b>${due.length}</b> vuelven en los próximos días, sin que se te olviden.</p>
+        <button class="btn primary big continue" data-action="nextAct"><span>${nx.icon}</span> Siguiente: ${esc(nx.label)}</button>
+        <button class="link" data-action="moreRev">Quiero repasar más tarjetas ahora</button></section>`;
+    }
     const card = due[0];
     const showBack = ctx.flip;
     const isVerb = card.unitId === "verb";
@@ -1165,7 +1182,7 @@
       <div><b class="t-good">Bien</b> La recordé bien → vuelve en unos días.</div><div><b>Fácil</b> La sabía sin pensar → vuelve mucho después.</div></div>
       <p class="muted">Así repasas cada frase justo antes de olvidarla. Cada vez que aciertas, la espera crece (1, 3, 7, 14, 30 días…) hasta que la tarjeta queda <b>dominada</b>.</p></details>`;
     return `<section class="card sched"><div><b>${due.length}</b><span>para hoy</span></div><div><b>${sched.tomorrow}</b><span>mañana</span></div><div><b>${sched.week}</b><span>próximos 7 días</span></div><div><b>${sched.mastered}</b><span>dominadas</span></div></section>`
-      + help + `<section class="card"><div class="row between"><span class="muted">Tarjeta 1 de ${due.length}</span><span class="muted small">${esc(origin)}</span></div>
+      + help + `<section class="card"><div class="row between"><span class="muted">${ctx.moreRev || reviewOK() ? `Quedan ${due.length}` : `Tarjeta ${(dayLog().reviews || 0) + 1} de ${(dayLog().reviews || 0) + reviewLeft()} de hoy`}</span><span class="muted small">${esc(origin)}</span></div>
       <div class="flash" data-action="flip">
         <div class="muted">${isVerb ? "Di el verbo en inglés con sus formas (base · pasado · participio)" : `Dilo en inglés · ${a.icon} ${esc(a.kind.split(" (")[0])}`}</div>
         <div class="front">${esc(card.es)}${card.mistake ? ' <span class="pill bad">tu error</span>' : ""}</div>
@@ -2407,6 +2424,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       }
       case "sayEs": speakEs(el.dataset.text); break;
       case "diagAI": diagAI(); break;
+      case "moreRev": ctx.moreRev = true; render(); break;
+      case "planStep": { const x = todayPlan(dayLog())[+el.dataset.i]; stopRec(); go(x.view, x.extra); break; }
+      case "openDiag": go("settings", { diag: {} }); break;
       case "diagMic": diagMic(); break;
       case "diagVoice": diagVoice(); break;
       case "testVoice": {

@@ -513,3 +513,16 @@ code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
 .cp-form textarea { min-height: 60px; }
 .cmp { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; display: grid; gap: 4px; }
 .kq-fb.no { background: var(--bad-soft); }
+/* Hoy: plan del día paso a paso */
+.tsteps { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.tstep-b { width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 14px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.tstep-b:hover { border-color: var(--primary); }
+.tbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tbody small { color: var(--muted); font-size: .85rem; }
+.tnum { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--line); color: var(--muted); }
+.tmin { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.tstep.now .tstep-b { border: 2px solid var(--primary); background: var(--primary-soft); }
+.tstep.now .tnum { background: var(--primary); color: #fff; }
+.tstep.done .tstep-b { background: var(--good-soft); border-color: transparent; }
+.tstep.done .tnum { background: var(--good); color: #fff; }
+.tstep.done b { text-decoration: line-through; text-decoration-color: var(--good); }
