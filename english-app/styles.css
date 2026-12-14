@@ -526,3 +526,11 @@ code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
 .tstep.done .tstep-b { background: var(--good-soft); border-color: transparent; }
 .tstep.done .tnum { background: var(--good); color: #fff; }
 .tstep.done b { text-decoration: line-through; text-decoration-color: var(--good); }
+/* Palabra por palabra */
+.wmap { background: var(--bg); border-radius: 12px; padding: 10px 12px; margin: 8px 0; text-align: left; }
+.wmap > summary { cursor: pointer; }
+.wrows { display: grid; gap: 6px; margin: 8px 0; }
+.wrow { background: var(--card); border-radius: 10px; padding: 8px 10px; }
+.wtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wtop .blk { padding: 4px 10px; font-weight: 700; }
+.wwhy { margin-top: 4px; font-size: .92rem; }
