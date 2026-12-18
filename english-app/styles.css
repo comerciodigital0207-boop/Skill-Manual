@@ -624,3 +624,5 @@ details.fmean > summary { cursor: pointer; font-weight: 700; }
 .kl-native { margin-top: 6px; }
 .kl-text { margin-top: 10px; } .kl-text summary { cursor: pointer; font-weight: 600; }
 #klInput { width: 100%; }
+.ask-ph { font-size: 20px; margin: 8px 0; }
+.ask-card p { margin: 6px 0; line-height: 1.5; }

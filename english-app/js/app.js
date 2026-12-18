@@ -137,11 +137,20 @@
   }
   function loadVoices() { voices = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^en[-_]/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a)); }
   if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-  function pickVoice(i) {
+  // Kate es mujer: su voz siempre es femenina cuando el dispositivo tiene una
+  const FEM_V = /\b(ava|samantha|allison|susan|zoe|joelle|noelle|aria|jenny|michelle|karen|moira|tessa|victoria|nicky|serena|zira|emma|salli|joanna|kendra|kimberly|ivy|linda|heather|catherine|martha|kate|fiona|veena|sara|nora|libby|sonia|natasha|female|woman|google us english)\b/i;
+  const MASC_V = /\b(aaron|alex|fred|tom|evan|nathan|guy|daniel|arthur|gordon|oliver|rishi|mark|david|christopher|eric|roger|brian|matthew|justin|joey|ralph|reed|eddy|rocko|male|davis|tony|andrew|ryan|liam|james|george|thomas|william|steffan|jason)\b/i;
+  const voiceGender = (v) => (FEM_V.test(v.name) ? "f" : MASC_V.test(v.name) ? "m" : "?");
+  function pickVoice(i, g) {
     const good = voices.filter((x) => voiceScore(x) > 0);
-    const pool = good.length ? good : voices;
-    const main = pool.find((x) => x.name === S.settings.voice) || pool[0];
+    const pool0 = good.length ? good : voices;
+    const want = i ? g || "" : "f"; // 0 = Kate (mujer)
+    const byG = want ? pool0.filter((x) => voiceGender(x) === want) : [];
+    const pool = byG.length ? byG.concat(pool0.filter((x) => !byG.includes(x) && voiceGender(x) !== (want === "f" ? "m" : "f"))) : pool0;
+    const saved = pool0.find((x) => x.name === S.settings.voice);
+    const main = i === 0 || !i ? (saved && voiceGender(saved) !== "m" ? saved : pool[0]) : pool.find((x) => x.name === S.settings.voice) || pool[0];
     if (!i) return main;
+    if (g) { const kate = pickVoice(0); const alt = pool.filter((x) => x !== kate); return alt[(i - 1) % (alt.length || 1)] || main; }
     const others = pool.filter((x) => x !== main);
     return others.length ? others[(i - 1) % others.length] : main;
   }
@@ -157,8 +166,8 @@
     speechSynthesis.cancel();
     lines.forEach((l, i) => {
       const u = new SpeechSynthesisUtterance(l.text); u.lang = "en-US"; u.rate = S.settings.rate;
-      const v = pickVoice(l.voice); if (v) u.voice = v;
-      if (l.voice && (!v || pickVoice(0) === v)) u.pitch = l.voice % 2 ? 1.25 : 0.85;
+      const v = pickVoice(l.voice, l.g); if (v) u.voice = v;
+      if (l.voice && (!v || pickVoice(0) === v)) u.pitch = l.g === "m" ? 0.8 : l.g === "f" ? 1.15 : l.voice % 2 ? 1.25 : 0.85;
       if (onLine) u.onstart = () => onLine(i);
       speechSynthesis.speak(u);
     });
@@ -194,7 +203,8 @@
     if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text); u.lang = "es-ES"; u.rate = 1;
-    const es = speechSynthesis.getVoices().filter((x) => /^es[-_]/i.test(x.lang)).sort((x, y) => (/(premium|enhanced|mejorada|natural|online)/i.test(y.name) ? 2 : 0) + (/es[-_](us|mx|co)/i.test(y.lang) ? 1 : 0) - ((/(premium|enhanced|mejorada|natural|online)/i.test(x.name) ? 2 : 0) + (/es[-_](us|mx|co)/i.test(x.lang) ? 1 : 0)));
+    const fem = (x) => (/(paulina|m[oó]nica|marisol|helena|sabina|luc[ií]a|laura|elvira|ximena|dalia|paloma|elena|isabela|francisca|google español)/i.test(x.name) ? 3 : /(jorge|diego|juan|carlos|pablo|alvaro|álvaro|enrique|jose|josé|raul|raúl|andr[eé]s)/i.test(x.name) ? -3 : 0);
+    const es = speechSynthesis.getVoices().filter((x) => /^es[-_]/i.test(x.lang)).sort((x, y) => fem(y) - fem(x) || (/(premium|enhanced|mejorada|natural|online)/i.test(y.name) ? 2 : 0) + (/es[-_](us|mx|co)/i.test(y.lang) ? 1 : 0) - ((/(premium|enhanced|mejorada|natural|online)/i.test(x.name) ? 2 : 0) + (/es[-_](us|mx|co)/i.test(x.lang) ? 1 : 0)));
     if (es[0]) u.voice = es[0];
     speechSynthesis.speak(u);
   }
@@ -880,6 +890,63 @@
       else if (first > -1 && S.progress.unit < first) { S.progress.unit = first; S.progress.step = 0; }
     }
     save(); sfx(X.r.pass);
+  }
+
+  // ───────────── 💬 Pregúntale a Kate: dudas sueltas de lo que dicen los nativos ─────────────
+  const ASK_EX = ["¿Por qué dicen “gonna” en vez de “going to”?", "¿Qué significa “I'm down” y cuándo lo dicen?", "¿Por qué dicen “How's it going?” y no “How are you?”", "¿Qué quiere decir “my bad”?", "Escuché “I'm good” cuando ofrecen algo, ¿por qué?"];
+  function askPage() {
+    const on = window.AI.enabled(); const list = (S.asks || []).slice().reverse(); const a = ctx.askBusy;
+    return `<section class="card kl">
+      ${klKate(`Hi ${firstName()}! Ask me anything you hear from native speakers.`, `¡Hola ${firstName()}! Pregúntame cualquier cosa que escuches a los nativos: una palabra, una frase o algo que no entiendas por qué lo dicen así. Escríbeme en español.`)}
+      ${on ? `<form data-form="askKate"><textarea name="q" id="askInput" rows="3" placeholder="Ej: Escuché que dicen “I'm down”, ¿qué significa y por qué lo dicen?">${esc(ctx.askDraft || "")}</textarea>
+          <div class="row"><button class="btn primary" ${a ? "disabled" : ""}>${a ? "Kate está pensando…" : "Preguntarle a Kate"}</button></div>
+          <p class="muted small">💡 Puedes dictar tu pregunta con el 🎤 del teclado.</p></form>
+        <div class="kl-sug"><div class="muted small">Ideas de preguntas (toca una):</div>${ASK_EX.map((q) => `<button class="kl-chip" data-action="askEx" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`
+      : `<div class="notice"><b>Esta sección necesita el profesor IA.</b> Para explicarte cualquier frase, Kate usa la IA de Claude con tu cuenta, y en este dispositivo no está disponible.<br><span class="muted">Revisa si funciona en <b>Hoy → “Más…” → 🩺 Probar mi app</b>. En el computador (Chrome o la app de escritorio de Claude) suele funcionar.</span></div>`}
+    </section>
+    ${list.map((x, i) => askCard(x, list.length - 1 - i)).join("")}`;
+  }
+  function askCard(x, idx) {
+    const r = x.r || {}; const ph = r.phrase || "";
+    const saved = ph && S.cards["ask:" + ph.toLowerCase().slice(0, 60)];
+    return `<section class="card ask-card">
+      <div class="kl-msg me"><div class="kl-bubble">${esc(x.q)}</div></div>
+      ${r.error ? `<p class="pill bad">${esc(r.error)}</p>` : `
+      ${ph ? `<div class="ask-ph"><button class="icon" data-action="say" data-text="${esc(ph)}">🔊</button><button class="icon" data-action="saySlow" data-text="${esc(ph)}">🐢</button> <b>${esc(ph)}</b></div>` : ""}
+      ${r.meaning ? `<p>📍 <b>Qué significa:</b> ${esc(r.meaning)}</p>` : ""}
+      ${r.literal ? `<p class="muted">🔤 <b>Palabra por palabra:</b> ${esc(r.literal)}</p>` : ""}
+      ${r.why ? `<div class="kl-why">🤔 <b>¿Por qué lo dicen así?</b> ${md(r.why)}</div>` : ""}
+      ${r.when ? `<p>🗣 <b>Cuándo y con quién:</b> ${esc(r.when)}</p>` : ""}
+      ${r.sound ? `<p>👂 <b>Cómo suena:</b> ${esc(r.sound)}</p>` : ""}
+      ${r.formal ? `<p>📘 <b>Forma “de libro”:</b> ${esc(r.formal)}</p>` : ""}
+      ${(r.examples || []).length ? `<div class="kl-ex"><b>💬 Ejemplos de EE. UU.:</b>${r.examples.slice(0, 4).map((e) => `<div><button class="icon" data-action="say" data-text="${esc(e[0] || "")}">🔊</button> ${esc(e[0] || "")} <button class="reveal" data-action="reveal">👆</button><span class="es" hidden>${esc(e[1] || "")}</span></div>`).join("")}</div>` : ""}
+      ${r.careful ? `<p>⚠️ <b>Ojo:</b> ${esc(r.careful)}</p>` : ""}
+      ${r.answer ? `<div class="kl-why">${md(r.answer)}</div>` : ""}
+      <div class="row">${ph ? `<button class="btn small" data-action="askSave" data-i="${idx}" ${saved ? "disabled" : ""}>${saved ? "✅ En tus tarjetas" : "➕ Guardar en mis tarjetas"}</button>` : ""}
+        <button class="btn small" data-action="askListen" data-i="${idx}">🔊 Escuchar a Kate</button>
+        <button class="link small" data-action="askMore" data-i="${idx}">Preguntar más sobre esto</button></div>`}
+    </section>`;
+  }
+  async function askKate(q) {
+    ctx.askBusy = true; ctx.askDraft = ""; rerenderKeepScroll();
+    const item = { q, at: Date.now(), r: null };
+    try {
+      const txt = await window.AI.raw({ effort: "medium", system: `You are ${TEACHER}, a warm American English teacher. Your student is a native Spanish speaker at level ${currentLevel()} who wants to understand how people REALLY talk in the United States. She asks, in Spanish, about a word, phrase or expression she heard (or a general doubt). Explain it like to a child: very simple Spanish, short sentences, no grammar jargon (or explain any term you use). Always American English. Reply ONLY with JSON:
+{"phrase": "the English phrase she asks about, correctly written (empty if none)",
+ "meaning": "what it means, in Spanish (1 sentence)",
+ "literal": "word-by-word translation in Spanish, if useful (else empty)",
+ "why": "WHY natives say it this way, in simple Spanish (2-4 short sentences): the logic, the history or the sound change",
+ "when": "when and with whom it is used (casual/formal, friends/work), in Spanish",
+ "sound": "how it sounds in fast speech, with Spanish-style spelling, e.g. gonna = 'gána' (or empty)",
+ "formal": "the 'textbook' equivalent (or empty)",
+ "examples": [["natural US example 1", "traducción"], ["example 2", "traducción"], ["example 3", "traducción"]],
+ "careful": "one typical mistake or warning for Spanish speakers (or empty)",
+ "answer": "only if the question is not about a specific phrase: the full answer in simple Spanish, markdown bullets allowed (else empty)"}
+If the phrase is offensive, explain it calmly and say when NOT to use it. If you are not sure what she heard, propose the most likely phrase and say so in "why".`, messages: [{ role: "user", content: q }] });
+      item.r = JSON.parse((txt.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    } catch (err) { item.r = { error: err && err.message ? err.message : "No se pudo responder. Intenta otra vez." }; }
+    S.asks = (S.asks || []).concat(item).slice(-30); ctx.askBusy = false; save(); rerenderKeepScroll();
+    if (item.r && item.r.phrase) speakAfter(item.r.phrase);
   }
   // ───────────────────────── 👩‍🏫 Clase con Kate ─────────────────────────
   // Una clase = una conversación guiada: escuchar → entender → aprender una cosa → Kate pregunta y tú respondes → repaso → cierre
@@ -1735,7 +1802,8 @@ SCORE: ${score}/10`;
     if (window.APP_TTS && S.settings.voiceSrc !== "device") {
       return `<div class="vpick"><span class="muted">🎙 Voz de ${TEACHER}:</span>${CLAUDE_VOICES.map(([k, n]) => `<button class="chip-btn ${(S.settings.claudeVoice || "buttery") === k ? "" : "ghost"}" data-action="pickKateVoice" data-src="claude" data-v="${k}">${n}</button>`).join("")}</div>`;
     }
-    const top = voices.filter((v) => voiceScore(v) > 0).slice(0, 4);
+    const fem = voices.filter((v) => voiceScore(v) > 0 && voiceGender(v) !== "m");
+    const top = (fem.filter((v) => voiceGender(v) === "f").length ? fem.filter((v) => voiceGender(v) === "f") : fem).slice(0, 4);
     if (!top.length) return "";
     const cur = pickVoice(0);
     return `<div class="vpick"><span class="muted">🎙 Voz de ${TEACHER}:</span>${top.map((v) => `<button class="chip-btn ${cur === v ? "" : "ghost"}" data-action="pickKateVoice" data-src="device" data-v="${esc(v.name)}">${esc(v.name.split(/[ (]/)[0])}${voiceScore(v) >= 90 ? " ⭐" : ""}</button>`).join("")}
@@ -2374,7 +2442,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
 
   function viewGuide() {
     const tab = ctx.gtab || "hub";
-    const HUB = [["pron", "🗣", "Pronunciación de EE. UU.", "Los sonidos que más nos cuestan: escucha, repite y grábate"], ["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
+    const HUB = [["ask", "💬", "Pregúntale a Kate", "Escribe en español una frase que escuchaste: te explica qué significa y por qué la dicen así"], ["pron", "🗣", "Pronunciación de EE. UU.", "Los sonidos que más nos cuestan: escucha, repite y grábate"], ["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
     if (tab === "hub") {
       return `<section class="card hero slim"><h1>📚 Aprender</h1><p class="muted">Todo lo que necesitas para entender y armar el inglés. Elige qué estudiar.</p></section>
         <section class="card"><div class="hub">${HUB.map(([k, i, t, d]) => `<button class="hub-tile" data-action="gtab" data-t="${k}"><span class="hub-i">${i}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></button>`).join("")}</div></section>
@@ -2382,7 +2450,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     }
     const cur = HUB.find((h) => h[0] === tab) || HUB[0];
     let body = "";
-    if (tab === "conn") body = connPage();
+    if (tab === "ask") body = askPage();
+    else if (tab === "conn") body = connPage();
     else if (tab === "games") body = gamesPage();
     else if (tab === "read") body = readingPage();
     else if (tab === "pron") body = pronPage();
@@ -2944,7 +3013,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         <label>Velocidad de lectura<input type="range" name="rate" min="0.6" max="1.2" step="0.05" value="${s.rate}"></label>
         ${window.APP_TTS ? `<label>Voces<select name="voiceSrc"><option value="claude" ${s.voiceSrc !== "device" ? "selected" : ""}>Voces de Claude (más naturales)</option><option value="device" ${s.voiceSrc === "device" ? "selected" : ""}>Voces de este dispositivo</option></select></label>
         <label>Voz de Claude<select name="claudeVoice">${[["buttery", "Buttery (cálida)"], ["airy", "Airy (suave)"], ["glassy", "Glassy (clara)"], ["rounded", "Rounded (redonda)"]].map(([k, n]) => `<option value="${k}" ${(s.claudeVoice || "buttery") === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}
-        <label>Voz del dispositivo<select name="voice"><option value="">Automática (la más natural disponible)</option>${voices.map((v, i) => `<option value="${esc(v.name)}" ${v.name === s.voice ? "selected" : ""}>${voiceScore(v) >= 90 ? "⭐ " : ""}${esc(v.name)} (${esc(v.lang)})</option>`).join("")}</select></label>
+        <label>Voz del dispositivo<select name="voice"><option value="">Automática (la más natural disponible)</option>${voices.map((v, i) => `<option value="${esc(v.name)}" ${v.name === s.voice ? "selected" : ""}>${voiceScore(v) >= 90 ? "⭐ " : ""}${esc(v.name)} (${esc(v.lang)})${voiceGender(v) === "f" ? " · mujer" : voiceGender(v) === "m" ? " · hombre (no se usa para Kate)" : ""}</option>`).join("")}</select></label>
         <button type="button" class="btn small" data-action="testVoice">▶ Probar la voz</button>
         <details class="voice-tip"><summary>📲 ¿Suena robótica? Descarga una voz mejor (gratis)</summary>
           <p><b>iPhone:</b> Ajustes → Accesibilidad → Contenido leído → Voces → Inglés → elige <b>Ava</b> o <b>Samantha</b> y descarga la versión <b>“Mejorada”</b> o <b>“Premium”</b>. Después vuelve aquí, elígela en “Voz del dispositivo” (aparece con ⭐) y toca “Guardar ajustes”.</p>
@@ -3366,6 +3435,15 @@ Usa exactamente estas secciones:
         else { rerenderKeepScroll(); speak(k.list[k.i].q); }
         break;
       }
+      case "askEx": { const t = $("#askInput"); if (t) { t.value = el.dataset.q; t.focus(); } ctx.askDraft = el.dataset.q; break; }
+      case "askMore": { const x = (S.asks || [])[+el.dataset.i]; ctx.askDraft = x && x.r && x.r.phrase ? `Sobre “${x.r.phrase}”: ` : ""; rerenderKeepScroll(); const t = $("#askInput"); if (t) { t.focus(); window.scrollTo(0, 0); } break; }
+      case "askSave": {
+        const x = (S.asks || [])[+el.dataset.i]; const r = x && x.r; if (!r || !r.phrase) break;
+        const id = "ask:" + r.phrase.toLowerCase().slice(0, 60);
+        S.cards[id] = { id, en: r.phrase, es: r.meaning || "", ex: (r.examples && r.examples[0] && r.examples[0][0]) || "", unitId: "custom", box: 0, due: today() };
+        save(); sfx(true); toast("➕ Guardada en tus tarjetas"); rerenderKeepScroll(); break;
+      }
+      case "askListen": { const r = ((S.asks || [])[+el.dataset.i] || {}).r || {}; speakEs([r.meaning, r.why, r.when, r.careful].filter(Boolean).join(". ").replace(/[*_#`]/g, "")); break; }
       case "klNext": { const u = curUnit(); const k = klState(u); try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} k.i++; save(); render(); window.scrollTo(0, 0); break; }
       case "klRestart": { const u = curUnit(); S.kl = null; ctx.klB = null; ctx.kls = null; save(); render(); window.scrollTo(0, 0); break; }
       case "klSay": speak(el.dataset.text, klSlow(curUnit())); break;
@@ -3373,7 +3451,9 @@ Usa exactamente estas secciones:
         const u = curUnit(); const b = klBeats(u)[klState(u).i]; const sc = (b.L || klBeats(u)[1].L).scene;
         const who = [...new Set(sc.lines.map((l) => l[0]))];
         const r0 = S.settings.rate; if (el.dataset.slow) S.settings.rate = r0 * 0.75;
-        speakLines(sc.lines.map(([w, en]) => ({ text: klName(en), voice: who.indexOf(w) })));
+        const FEM_N = /^(kate|ana|rosa|lucy|julia|eva|kim|paula|nora|sara|sofia|emma|mia|lisa|amy|nina|meg|tina|hannah|gina|liz|grandma|emily|carla|rachel|anna|laura|jen|maya|dana|anna|mom|her|she|amy|\{name\})$/i;
+        speakLines(sc.lines.map(([w, en]) => { const f = w === "Kate" || /^kate$/i.test(w); const g = FEM_N.test(w) ? "f" : /^(guests|guide|clerk|barista|man|manager|receptionist|reporter|host|guest|visitor|landlord|best man|consultant|client)$/i.test(w) ? "" : "m";
+          return { text: klName(en), voice: f ? 0 : who.indexOf(w) + 1, g }; }));
         S.settings.rate = r0;
         if (b.t === "scene") { ctx.kls.plays = (ctx.kls.plays || 0) + 1; rerenderKeepScroll(); }
         break;
@@ -3616,6 +3696,10 @@ Responde EXACTAMENTE con este formato:
     if (kind === "gSpell") {
       const g = ctx.game; const it = g.items[g.i].it; const t = (fd.get("t") || "").trim().toLowerCase().replace(/^(a|an|the)\s+/, "");
       if (!t) return; gameAnswer(t === it[0].toLowerCase(), t); return;
+    }
+    if (kind === "askKate") {
+      const q = (fd.get("q") || "").trim(); if (!q) { toast("Escribe tu pregunta"); return; } if (ctx.askBusy) return;
+      askKate(q); return;
     }
     if (kind === "klAnswer") {
       const t = (fd.get("t") || "").trim(); if (!t) { toast("Escribe o dicta tu respuesta, o toca “No sé, muéstrame”"); return; }
