@@ -568,7 +568,7 @@
     if (!l.connS) return { icon: "🔗", label: "Práctica de conectores (5 min)", why: "Une oraciones, cambia tiempos y dilo tú: así se aprende a hablar con fluidez.", view: "guide", extra: { gtab: "conn" } };
     if (!l.games) return { icon: "🎮", label: "Juego: imágenes y sonidos", why: "5 minutos: mira, escucha y escribe palabras nuevas.", view: "guide", extra: { gtab: "games" } };
     if (!l.reads && LEVELS.indexOf(currentLevel()) <= 2) { const r = (window.READINGS || []).find((x) => !(S.reads || {})[x.id]); if (r) return { icon: r.icon, label: `Lectura: ${r.title}`, why: "Lee y escucha una historia corta, y responde 3 preguntas.", view: "guide", extra: { gtab: "read", reading: r.id } }; }
-    if (!finished() && dayXP(l) < DAILY_XP) return { icon: step.icon, label: `Clase: ${u.title} · ${step.name}`, why: "Sigue avanzando hasta tu meta de " + DAILY_XP + " ⚡.", view: "class" };
+    if (!finished() && dayXP(l) < DAILY_XP) return { icon: step.key === "test" ? step.icon : "👩‍🏫", label: `Clase: ${u.title} · ${step.key === "test" ? step.name : "con " + TEACHER}`, why: "Sigue avanzando hasta tu meta de " + DAILY_XP + " ⚡.", view: "class" };
     return { icon: "🏆", label: "¡Meta cumplida! ¿Una clase más?", why: "Ya cumpliste hoy. Todo lo que hagas extra suma.", view: finished() ? "speaking" : "class" };
   }
   function ring(value, max, label) {
@@ -661,7 +661,7 @@
       : { view: "guide", extra: { gtab: "games" }, t: "Juego de imágenes y sonidos", d: "Mira, escucha y escribe palabras" };
     const items = [
       { icon: "🔁", t: nRev ? `Repaso: ${nRev} tarjetas` : "Repaso", m: "5 min", d: nRev ? "Lo que aprendiste antes, en voz alta, para no olvidarlo" : "Hoy no tienes tarjetas pendientes", why: "Empieza siempre por aquí: repasar justo antes de olvidar es lo que fija el inglés.", done: reviewOK(), view: "review" },
-      { icon: step.icon, t: finished() ? "Clase" : `Clase: ${step.name}`, m: "10-15 min", d: finished() ? "Plan completo" : `${u.title} · ${u.grammar.name}`, why: "Aprendes el tema nuevo con el porqué de cada cosa.", done: log.steps.length > 0 || finished(), view: "class" },
+      { icon: step.key === "test" ? step.icon : "👩‍🏫", t: finished() ? "Clase" : step.key === "test" ? `Clase: ${step.name}` : `Clase con ${TEACHER}`, m: "10-15 min", d: finished() ? "Plan completo" : `${u.title} · ${u.grammar.name}`, why: "Aprendes el tema nuevo con el porqué de cada cosa.", done: log.steps.length > 0 || finished(), view: "class" },
       { icon: "🔗", t: "Conectores", m: "5 min", d: "Une oraciones, cambia tiempos y dilo tú", why: "Así pasas de frases sueltas a hablar con fluidez.", done: !!log.connS, view: "guide", extra: { gtab: "conn" } },
       { icon: "🎧", m: "5 min", why: "Entrenas el oído con inglés real de EE. UU.", done: !!(log.scenes || log.reads || log.games), ...listen },
       { icon: "🗣", t: "Habla con " + TEACHER, m: "5 min", d: TEACHER + " te hace preguntas y tú respondes en voz alta", why: "Hablar todos los días es lo que te quita el miedo.", done: !!log.convs || (log.speakingWords || 0) >= 30, view: "speaking", extra: { stab: "kate" } },
@@ -881,6 +881,179 @@
     }
     save(); sfx(X.r.pass);
   }
+  // ───────────────────────── 👩‍🏫 Clase con Kate ─────────────────────────
+  // Una clase = una conversación guiada: escuchar → entender → aprender una cosa → Kate pregunta y tú respondes → repaso → cierre
+  const klName = (t) => String(t || "").replace(/\{name\}/g, firstName());
+  const klNorm = (t) => String(t || "").toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ").trim();
+  const klSlow = (u) => (u.level === "A1" ? 0.8 : u.level === "A2" ? 0.9 : 1) * S.settings.rate;
+  function klGenerate(u) {
+    const E = (window.EXPLAIN || {})[u.id]; const v = u.vocab; const ui = unitIndex(u.id);
+    const rot = (a, k) => a.slice(k % a.length).concat(a.slice(0, k % a.length));
+    const scene = { where: "🎧 " + u.title, es: "Escucha frases reales con las palabras de hoy.", lines: v.slice(0, 6).map((x, i) => [i % 2 ? "Alex" : "Kate", x[2], x[0] + " = " + x[1]]) };
+    const check = [0, 3, 5].map((k, j) => { const x = v[k]; const opts = rot([x[1], v[(k + 1) % v.length][1], v[(k + 4) % v.length][1]], ui + j); return { listen: x[0], q: "Escucha la palabra: ¿qué significa?", o: opts, a: opts.indexOf(x[1]), why: `“${x[0]}” = ${x[1]}. Ejemplo: <i>${esc(x[2])}</i>` }; });
+    const teach = [{ t: u.grammar.name, why: E ? E.purpose + (E.why ? "<br><br>" + E.why : "") : u.grammar.explain, formulas: E ? E.formulas : null, ex: u.grammar.examples.slice(0, 3).map((e) => [e, ""]), say: u.grammar.examples[0] }];
+    if (E && E.mistakes && E.mistakes.length) teach.push({ t: "Los errores típicos (y por qué)", why: E.mistakes.map((m) => `❌ <s>${esc(m[0])}</s> → ✅ <b>${esc(m[1])}</b><br><span class="muted">${m[2]}</span>`).join("<br><br>"), ex: [], say: E.mistakes[0][1] });
+    const ask = [1, 2, 6].map((k) => { const x = v[k]; const w = x[0].toLowerCase().split(/[\s/]+/).filter((y) => y.length > 2)[0] || x[0].toLowerCase();
+      return { k: `Tell me a sentence with “${x[0]}”.`, es: `Di una frase (sobre ti, si puedes) con “${x[0]}” (${x[1]}).`, need: [w.replace(/[^a-z']/g, "").slice(0, 5)], sug: [[x[2], ""]], fix: `Usa “${x[0]}”. Por ejemplo: <i>${esc(x[2])}</i>`, reply: "" }; });
+    ask.push({ k: u.speaking, es: (window.SPEAKING_ES || {})[u.id] || "", need: [], min: u.level === "A2" ? 12 : 20, sug: [], fix: "Di más detalles: ¿cuándo?, ¿dónde?, ¿con quién?, ¿por qué?", reply: "Thanks for sharing that!" });
+    return { intro: [`Today: ${u.title}. Listen first, then answer my questions.`, `Hoy: “${u.title}”. Primero escuchas y después respondes mis preguntas.`], scene, check, teach, ask };
+  }
+  function klBeats(u) {
+    if (ctx.klB && ctx.klB.u === u.id) return ctx.klB.beats;
+    const L = (window.KATE_LESSONS || {})[u.id] || klGenerate(u);
+    const beats = [{ t: "intro", L }, { t: "scene", L }];
+    L.check.forEach((c) => beats.push({ t: "check", c: Array.isArray(c) ? { q: c[0], o: c[1], a: c[2], why: c[3] } : c, L }));
+    L.teach.forEach((x) => beats.push({ t: "teach", x }));
+    L.ask.forEach((q) => beats.push({ t: "ask", q, u: u.id }));
+    const ui = unitIndex(u.id); const prev = C.slice(Math.max(0, ui - 3), ui).filter((p) => (window.KATE_LESSONS || {})[p.id]);
+    prev.slice(-2).forEach((p, j) => { const asks = window.KATE_LESSONS[p.id].ask; beats.push({ t: "ask", q: asks[(ui + j) % asks.length], u: p.id, recall: p.title }); });
+    beats.push({ t: "end" });
+    ctx.klB = { u: u.id, beats };
+    return beats;
+  }
+  function klState(u) {
+    if (!S.kl || S.kl.u !== u.id) S.kl = { u: u.id, i: 0, ok: 0, n: 0, said: [], words: 0, started: Date.now() };
+    return S.kl;
+  }
+  function klBar(u, k, beats) {
+    return `<section class="card hero slim">
+      <div class="muted">${u.level} · Unidad ${unitIndex(u.id) + 1}/${C.length} · 👩‍🏫 Clase con ${TEACHER}</div>
+      <h1>${esc(u.title)}</h1>
+      <div class="kl-bar"><span style="width:${Math.round((100 * k.i) / (beats.length - 1))}%"></span></div>
+      <div class="muted small">Paso ${Math.min(k.i + 1, beats.length)} de ${beats.length} · después: 📝 examen de la unidad</div>
+    </section>`;
+  }
+  const klKate = (en, es, extra) => `<div class="kl-msg"><span class="avatar">👩‍🏫</span><div class="kl-bubble">
+      <div class="kl-en">${esc(en)} <button class="icon" data-action="klSay" data-text="${esc(en)}" aria-label="Escuchar">🔊</button></div>
+      ${es ? `<button class="reveal" data-action="reveal">👆 Ver en español</button><div class="es" hidden>${esc(es)}</div>` : ""}${extra || ""}</div></div>`;
+  function viewKateClass(u) {
+    const beats = klBeats(u); const k = klState(u); if (k.i >= beats.length) k.i = beats.length - 1;
+    const b = beats[k.i]; const st = ctx.kls || (ctx.kls = {});
+    if (st.i !== k.i) { ctx.kls = { i: k.i }; ctx.klAuto = true; }
+    const s = ctx.kls; let body = "";
+    const next = (label) => `<button class="btn primary big" data-action="klNext">${label || "Siguiente →"}</button>`;
+    if (b.t === "intro") {
+      body = `<section class="card kl">${klKate(klName(b.L.intro[0]), klName(b.L.intro[1]))}
+        <div class="kl-how"><b>Así es la clase de hoy:</b><ol>
+          <li>🎧 <b>Escuchas</b> una conversación real de EE. UU. (sin leer).</li>
+          <li>❓ Te pregunto si <b>entendiste</b>.</li>
+          <li>💡 Te <b>enseño</b> lo importante, con el porqué.</li>
+          <li>🗣 Yo te <b>pregunto</b> y tú <b>respondes</b> en inglés. Te corrijo al momento.</li>
+          <li>🏁 Al final, las frases nuevas van a tus <b>tarjetas</b> y presentas el examen.</li></ol></div>
+        ${next("▶ Empezar la clase")}</section>`;
+    } else if (b.t === "scene") {
+      const sc = b.L.scene;
+      body = `<section class="card kl"><div class="kl-tag">🎧 Escucha primero</div>
+        <h2>${esc(sc.where)}</h2><p class="muted">${esc(klName(sc.es))}</p>
+        <p><b>No leas todavía.</b> Escucha la conversación completa e intenta entender la idea general. Puedes escucharla las veces que quieras.</p>
+        <div class="row"><button class="btn primary" data-action="klScene">▶ Escuchar la conversación</button><button class="btn" data-action="klScene" data-slow="1">🐢 Más lento</button></div>
+        <p class="muted small">Escuchada ${s.plays || 0} ${s.plays === 1 ? "vez" : "veces"}</p>
+        ${s.plays ? next("Ya escuché → ¿Entendiste?") : `<p class="muted">Cuando la escuches, sigues a las preguntas.</p>`}
+        ${s.plays ? `<details class="kl-text"><summary>📄 Ver el texto (solo si lo necesitas)</summary>${klTranscript(sc)}</details>` : ""}</section>`;
+    } else if (b.t === "check") {
+      const c = b.c; const ans = s.pick != null;
+      body = `<section class="card kl"><div class="kl-tag">❓ ¿Entendiste?</div>
+        ${c.listen ? `<p><button class="btn" data-action="klSay" data-text="${esc(c.listen)}">🔊 Escuchar</button></p>` : `<p class="row"><button class="btn small" data-action="klScene">🔊 Escuchar otra vez</button></p>`}
+        <h2>${esc(c.q)}</h2>
+        <div class="opts">${c.o.map((o, i) => `<button class="opt ${ans ? (i === c.a ? "good" : i === s.pick ? "bad" : "") : ""}" data-action="klPick" data-i="${i}" ${ans ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>
+        ${ans ? `<div class="kl-fb ${s.pick === c.a ? "ok" : "no"}"><b>${s.pick === c.a ? "✅ ¡Bien!" : "❌ Casi."}</b> ${c.why}
+          ${s.pick !== c.a && b.L ? `<details class="kl-text" open><summary>📄 Mira el texto y vuelve a escuchar</summary>${klTranscript(b.L.scene)}</details>` : ""}</div>${next()}` : ""}</section>`;
+    } else if (b.t === "teach") {
+      const x = b.x;
+      body = `<section class="card kl"><div class="kl-tag">💡 ${TEACHER} te enseña</div>
+        <h2>${x.t}</h2><div class="kl-why">${klName(x.why)}</div>
+        ${x.formulas ? x.formulas.slice(0, 3).map((f) => `<div class="kl-formula"><div class="muted small">${esc(f.label)}</div><div class="parts">${f.parts.map((p) => `<span class="part">${esc(p)}</span>`).join(" + ")}</div>
+          <div><button class="icon" data-action="klSay" data-text="${esc(f.ex)}">🔊</button> <b>${esc(f.ex)}</b> <button class="reveal" data-action="reveal">👆</button><span class="es" hidden>${esc(f.es)}</span></div></div>`).join("") : ""}
+        ${x.ex.length ? `<div class="kl-ex">${x.ex.map(([en, es]) => `<div><button class="icon" data-action="klSay" data-text="${esc(klName(en))}">🔊</button> ${annotate(klName(en))}${es ? ` <button class="reveal" data-action="reveal">👆 Ver en español</button><span class="es" hidden>${esc(klName(es))}</span>` : ""}</div>`).join("")}</div>` : ""}
+        <div class="kl-say"><b>🗣 Ahora dilo en voz alta 2 veces:</b><div class="kl-en">${esc(klName(x.say))}
+          <button class="icon" data-action="klSay" data-text="${esc(klName(x.say))}">🔊</button><button class="icon" data-action="saySlow" data-text="${esc(klName(x.say))}">🐢</button></div></div>
+        ${next("✅ Ya lo dije")}</section>`;
+    } else if (b.t === "ask") {
+      const q = b.q; const lvlA1 = u.level === "A1"; const fb = s.fb;
+      body = `<section class="card kl"><div class="kl-tag">${b.recall ? "🔁 De una clase anterior: " + esc(b.recall) : `🗣 ${TEACHER} te pregunta`}</div>
+        ${klKate(klName(q.k), klName(q.es))}
+        ${(s.tries || []).map((t) => `<div class="kl-msg me"><div class="kl-bubble">${esc(t)}</div></div>`).join("")}
+        ${fb ? klFeedback(q, fb) : `
+          ${q.sug && q.sug.length && (lvlA1 || s.help) ? `<div class="kl-sug"><div class="muted small">💬 Puedes responder así (tócala, escúchala y dila en voz alta):</div>
+            ${q.sug.map(([en, es]) => `<button class="kl-chip" data-action="klSug" data-text="${esc(klName(en))}"><b>${esc(klName(en))}</b>${es ? `<span class="muted"> · ${esc(klName(es))}</span>` : ""}</button>`).join("")}</div>`
+          : q.sug && q.sug.length ? `<button class="link" data-action="klHelp">💡 Ayúdame a responder</button>` : ""}
+          <form data-form="klAnswer"><textarea name="t" id="klInput" rows="2" placeholder="Responde en inglés: escríbelo o díctalo con el 🎤 del teclado">${esc(s.draft || "")}</textarea>
+            <div class="row">${micMode() === "yes" ? `<button type="button" class="btn" data-action="klMic">${ctx.recording === "kl" ? "⏹ Terminar" : "🎙 Hablar"}</button>` : ""}
+            <button class="btn primary" ${s.busy ? "disabled" : ""}>${s.busy ? "Revisando…" : "Responder"}</button>
+            <button type="button" class="link small" data-action="klSkip">No sé, muéstrame</button></div></form>
+          ${q.min ? `<p class="muted small">Meta: al menos ${q.min} palabras.</p>` : ""}`}
+      </section>`;
+    } else {
+      const said = k.said.slice(-12);
+      body = `<section class="card kl"><div class="kl-tag">🏁 Cierre de la clase</div>
+        ${klKate(`Great job today, ${firstName()}! You answered ${k.ok} of ${k.n} questions well.`, `¡Muy buen trabajo hoy, ${firstName()}! Respondiste bien ${k.ok} de ${k.n} preguntas.`)}
+        <h2>Lo que practicaste hoy</h2>
+        <div class="kl-ex">${said.map(([en, es]) => `<div><button class="icon" data-action="klSay" data-text="${esc(en)}">🔊</button> <b>${esc(en)}</b>${es ? ` <button class="reveal" data-action="reveal">👆</button><span class="es" hidden>${esc(es)}</span>` : ""}</div>`).join("") || `<p class="muted">—</p>`}</div>
+        <p>📇 Estas frases y las palabras de la unidad van a tus <b>tarjetas</b> para repasarlas.</p>
+        <p>📝 Siguiente: la <b>tarea</b> y el <b>examen de la unidad</b> (necesitas ${PASS}%).</p>
+        <button class="btn primary big" data-action="klFinish">Terminar la clase ✅</button></section>`;
+    }
+    if (ctx.klAuto && (b.t === "intro" || b.t === "ask") && !s.fb) { ctx.klAuto = false; const t = b.t === "intro" ? klName(b.L.intro[0]) : klName(b.q.k); setTimeout(() => speak(t, klSlow(u)), 250); }
+    else ctx.klAuto = false;
+    return klBar(u, k, beats) + body + `<p class="center"><button class="link small" data-action="klRestart">↺ Empezar la clase desde el principio</button></p>`;
+  }
+  function klTranscript(sc) {
+    return `<div class="kl-script">${sc.lines.map(([who, en, es]) => `<div class="kl-line"><span class="who">${esc(klName(who))}:</span> <button class="icon" data-action="klSay" data-text="${esc(klName(en))}">🔊</button> ${annotate(klName(en))}
+      ${es ? `<button class="reveal" data-action="reveal">👆</button><span class="es" hidden>${esc(klName(es))}</span>` : ""}</div>`).join("")}</div>`;
+  }
+  function klFeedback(q, fb) {
+    const model = fb.fixed || (q.sug && q.sug[0] ? klName(q.sug[0][0]) : "");
+    return `<div class="kl-fb ${fb.ok ? "ok" : "no"}">
+      <b>${fb.ok ? "✅ ¡Muy bien!" : fb.skip ? "👀 Así se puede responder:" : "💡 Casi. Mira cómo se dice:"}</b>
+      ${!fb.ok && !fb.skip ? `<div>${fb.why ? klName(fb.why) : klName(q.fix || "")}</div>` : ""}
+      ${model ? `<div class="kl-native">🇺🇸 ${fb.ok ? "Un nativo también diría" : "Dilo así"}: <b>${esc(model)}</b>
+        <button class="icon" data-action="klSay" data-text="${esc(model)}">🔊</button><button class="icon" data-action="saySlow" data-text="${esc(model)}">🐢</button></div>` : ""}
+      ${!fb.ok ? `<p class="muted small">🗣 Repítela en voz alta 2 veces.</p>` : ""}
+      ${fb.note ? `<p class="muted small">${fb.note}</p>` : ""}
+      ${fb.reply ? klKate(fb.reply, "") : ""}
+    </div>
+    <div class="row">${!fb.ok ? `<button class="btn" data-action="klRetry">↺ Intentar otra vez</button>` : ""}<button class="btn primary big" data-action="klNext">Siguiente →</button></div>`;
+  }
+  async function klEvaluate(u, t) {
+    const beats = klBeats(u); const k = klState(u); const b = beats[k.i]; const q = b.q; const s = ctx.kls;
+    s.tries = (s.tries || []).concat(t); s.draft = "";
+    const n = klNorm(t); const wordsN = words(t).length; k.words += wordsN; dayLog().speakingWords += wordsN;
+    const sugs = (q.sug || []).map((x) => klNorm(klName(x[0])));
+    const needOK = (q.need || []).every((re) => new RegExp(re, "i").test(n));
+    const english = /\b(i|you|the|a|an|is|am|are|my|it|and|to|in|at|was|have|has|do|can|please|thanks|yes|no|hi|hello|bye|see|nice)\b/.test(n);
+    const minOK = !q.min || wordsN >= q.min;
+    let fb;
+    if (sugs.includes(n)) fb = { ok: true, reply: klName(q.reply || "") };
+    else if (window.AI.enabled()) {
+      s.busy = true; rerenderKeepScroll();
+      try {
+        const txt = await window.AI.raw({ effort: "low", system: `You are ${TEACHER}, a friendly American English teacher talking with a Spanish-speaking student at CEFR level ${u.level}. You asked: "${klName(q.k)}". Judge the student's answer. Reply ONLY with JSON: {"ok": true or false, "fixed": "the answer corrected into natural American English, keeping the student's own information (same as the answer if it is already fine)", "why_es": "if not ok: one short, simple sentence in Spanish explaining the main correction; else empty", "reply": "your short natural reply as ${TEACHER} (max 12 words, simple for ${u.level})"}. ok=false only if there is a grammar mistake, it does not answer the question, or it is not English.`, messages: [{ role: "user", content: t }] });
+        const j = JSON.parse((txt.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+        fb = { ok: !!j.ok && minOK, fixed: j.fixed && klNorm(j.fixed) !== n ? j.fixed : "", why: j.why_es || (!minOK ? q.fix : ""), reply: j.reply || klName(q.reply || ""), ai: true };
+      } catch (err) { fb = null; }
+      s.busy = false;
+    }
+    if (!fb) {
+      const ok = english && needOK && minOK;
+      fb = { ok, reply: ok ? klName(q.reply || "") : "", note: ok && !sugs.includes(n) ? `Revisé que respondieras la pregunta. ${window.AI.enabled() ? "" : "Para una corrección completa de gramática hace falta el profesor IA."}` : !english ? "Responde en inglés 🙂" : !minOK ? `Te faltan palabras: llevas ${wordsN} de ${q.min}.` : "" };
+    }
+    s.fb = fb; k.n += s.tries.length === 1 ? 1 : 0; if (fb.ok && s.tries.length === 1) k.ok++;
+    record(b.u || u.id, "speaking", fb.ok);
+    sfx(fb.ok);
+    const model = fb.fixed || (q.sug && q.sug[0] ? klName(q.sug[0][0]) : "");
+    if (model && !k.said.some((x) => x[0] === model)) k.said.push([model, q.sug && q.sug[0] && klNorm(klName(q.sug[0][0])) === klNorm(model) ? klName(q.sug[0][1]) : ""]);
+    save(); rerenderKeepScroll();
+    speakAfter(fb.ok ? fb.reply || "Great!" : model);
+  }
+  function klFinish(u) {
+    const k = klState(u); const log = dayLog(); const ti = PLAN.findIndex((p) => p.key === "test");
+    for (let i = S.progress.step; i < ti; i++) log.steps.push({ unitId: u.id, step: PLAN[i].key, title: u.title, score: k.n ? Math.round((100 * k.ok) / k.n) : null });
+    log.minutes += Math.max(5, Math.round((Date.now() - (k.started || Date.now())) / 60000));
+    touchStreak(); addCards(u);
+    k.said.forEach(([en, es]) => { const id = "kate:" + en.toLowerCase().slice(0, 60); if (es && !S.cards[id]) S.cards[id] = { id, en, es, ex: "", unitId: u.id, box: 0, due: today() }; });
+    if (!S.homework.find((h) => h.unitId === u.id)) S.homework.push({ id: u.id + "-" + Date.now(), unitId: u.id, task: u.writing, assigned: today(), due: addDays(today(), 2), status: "pending" });
+    S.progress.step = ti; S.kl = null; ctx.klB = null; save();
+  }
   function viewClass() {
     if (S.progress.levelExam) return levelExamPage(S.progress.levelExam);
     if (lxView) return levelExamPage(lxView);
@@ -899,6 +1072,7 @@
         <div class="muted">Tienes <b>${due}</b> tarjetas atrasadas de días anteriores. Lo que no repasas se olvida: la clase se abre cuando termines el repaso de hoy (${reviewLeft()} tarjetas).</div></div></div>
         <button class="btn primary big" data-action="go" data-view="review">Ir al repaso</button></section>`;
     }
+    if (step.key !== "test") return viewKateClass(u);
     const body = { learn: stepLearn, practice: stepPractice, listen: stepListen, speak: stepSpeak, test: stepTest }[step.key](u);
     return head + teacherSays(step.key, u) + body;
   }
@@ -3190,6 +3364,46 @@ Usa exactamente estas secciones:
         else { rerenderKeepScroll(); speak(k.list[k.i].q); }
         break;
       }
+      case "klNext": { const u = curUnit(); const k = klState(u); try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} k.i++; save(); render(); window.scrollTo(0, 0); break; }
+      case "klRestart": { const u = curUnit(); S.kl = null; ctx.klB = null; ctx.kls = null; save(); render(); window.scrollTo(0, 0); break; }
+      case "klSay": speak(el.dataset.text, klSlow(curUnit())); break;
+      case "klScene": {
+        const u = curUnit(); const b = klBeats(u)[klState(u).i]; const sc = (b.L || klBeats(u)[1].L).scene;
+        const who = [...new Set(sc.lines.map((l) => l[0]))];
+        const r0 = S.settings.rate; if (el.dataset.slow) S.settings.rate = r0 * 0.75;
+        speakLines(sc.lines.map(([w, en]) => ({ text: klName(en), voice: who.indexOf(w) })));
+        S.settings.rate = r0;
+        if (b.t === "scene") { ctx.kls.plays = (ctx.kls.plays || 0) + 1; rerenderKeepScroll(); }
+        break;
+      }
+      case "klPick": {
+        const u = curUnit(); const k = klState(u); const b = klBeats(u)[k.i]; if (ctx.kls.pick != null) break;
+        const i = +el.dataset.i; const ok = i === b.c.a; ctx.kls.pick = i; k.n++; if (ok) k.ok++;
+        sfx(ok); record(u.id, "listening", ok); save(); rerenderKeepScroll(); break;
+      }
+      case "klSug": { const inp = $("#klInput"); if (inp) inp.value = el.dataset.text; ctx.kls.draft = el.dataset.text; speak(el.dataset.text, klSlow(curUnit())); break; }
+      case "klHelp": ctx.kls.help = true; rerenderKeepScroll(); break;
+      case "klRetry": ctx.kls.fb = null; rerenderKeepScroll(); break;
+      case "klSkip": {
+        const u = curUnit(); const k = klState(u); const q = klBeats(u)[k.i].q; k.n++;
+        ctx.kls.fb = { ok: false, skip: true, why: "" }; record(u.id, "speaking", false);
+        const m = q.sug && q.sug[0] ? klName(q.sug[0][0]) : ""; if (m && !k.said.some((x) => x[0] === m)) k.said.push([m, klName(q.sug[0][1] || "")]);
+        save(); rerenderKeepScroll(); if (m) speak(m, klSlow(u)); break;
+      }
+      case "klMic": {
+        const input = $("#klInput");
+        if (ctx.recording === "kl") { stopRec(); ctx.recording = null; el.textContent = "🎙 Hablar"; break; }
+        stopRec(); ctx.recording = "kl"; el.textContent = "⏹ Terminar";
+        recHandle = startRecognition({ onText: (t) => { input.value = t; }, onEnd: (t) => { ctx.recording = null; el.textContent = "🎙 Hablar"; if (t) input.value = t; } });
+        if (!recHandle) { ctx.recording = null; el.textContent = "🎙 Hablar"; }
+        break;
+      }
+      case "klFinish": {
+        const u = curUnit(); const xpBefore = dayXP(S.log[today()]); const k = klState(u); const sc = k.n ? Math.round((100 * k.ok) / k.n) : null;
+        klFinish(u); go("today");
+        celebrate({ icon: "👩‍🏫", title: "¡Clase con " + TEACHER + " completada!", sub: `${u.title}${sc != null ? " · " + sc + "% de respuestas bien" : ""}. Ahora: la tarea y el examen.`, xpBefore });
+        break;
+      }
       case "kqMic": {
         const input = $("#kqInput");
         if (ctx.recording === "kq") { stopRec(); ctx.recording = null; el.textContent = "🎙 Hablar"; break; }
@@ -3400,6 +3614,10 @@ Responde EXACTAMENTE con este formato:
     if (kind === "gSpell") {
       const g = ctx.game; const it = g.items[g.i].it; const t = (fd.get("t") || "").trim().toLowerCase().replace(/^(a|an|the)\s+/, "");
       if (!t) return; gameAnswer(t === it[0].toLowerCase(), t); return;
+    }
+    if (kind === "klAnswer") {
+      const t = (fd.get("t") || "").trim(); if (!t) { toast("Escribe o dicta tu respuesta, o toca “No sé, muéstrame”"); return; }
+      if (ctx.kls && ctx.kls.busy) return; stopRec(); ctx.recording = null; klEvaluate(curUnit(), t); return;
     }
     if (kind === "kqAnswer") {
       const t = (fd.get("t") || "").trim(); if (!t || (ctx.kq && ctx.kq.busy)) return;

@@ -599,3 +599,28 @@ details.fmean > summary { cursor: pointer; font-weight: 700; }
 .lx-fb.ok { background: rgba(47,163,107,.15); } .lx-fb.no { background: rgba(214,69,69,.15); }
 .lx-total { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 .lx-total b { font-size: 2.4rem; } .lx-total.ok b { color: #2fa36b; }
+/* 👩‍🏫 Clase con Kate */
+.kl-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px 0 4px; }
+.kl-bar span { display: block; height: 100%; background: var(--accent, #2f5bea); border-radius: 99px; transition: width .3s; }
+.kl-tag { display: inline-block; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: rgba(127,127,127,.14); margin-bottom: 8px; }
+.kl-msg { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.kl-msg .avatar { font-size: 28px; line-height: 1; }
+.kl-bubble { background: rgba(127,127,127,.1); border-radius: 14px; padding: 10px 12px; max-width: 100%; }
+.kl-msg.me { justify-content: flex-end; }
+.kl-msg.me .kl-bubble { background: var(--accent, #2f5bea); color: #fff; }
+.kl-en { font-size: 18px; font-weight: 600; }
+.kl-how ol { padding-left: 20px; margin: 6px 0 12px; } .kl-how li { margin: 4px 0; }
+.kl-why { line-height: 1.55; margin: 6px 0 10px; }
+.kl-formula { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.kl-formula .parts { margin: 4px 0; } .kl-formula .part { display: inline-block; padding: 2px 8px; border-radius: 8px; background: rgba(47,91,234,.14); font-weight: 600; }
+.kl-ex > div, .kl-line { margin: 6px 0; line-height: 1.5; }
+.kl-line .who { font-weight: 700; }
+.kl-say { border-left: 4px solid var(--accent, #2f5bea); padding: 6px 10px; margin: 12px 0; background: rgba(47,91,234,.06); border-radius: 0 10px 10px 0; }
+.kl-sug { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.kl-chip { text-align: left; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 12px; padding: 8px 10px; font: inherit; cursor: pointer; }
+.kl-chip:active { background: rgba(127,127,127,.15); }
+.kl-fb { border-radius: 12px; padding: 10px 12px; margin: 10px 0; line-height: 1.5; }
+.kl-fb.ok { background: rgba(30,160,90,.12); } .kl-fb.no { background: rgba(230,150,20,.14); }
+.kl-native { margin-top: 6px; }
+.kl-text { margin-top: 10px; } .kl-text summary { cursor: pointer; font-weight: 600; }
+#klInput { width: 100%; }
