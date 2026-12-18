@@ -630,3 +630,4 @@ details.fmean > summary { cursor: pointer; font-weight: 700; }
 .cp-how-t { font-weight: 700; margin-bottom: 4px; }
 .cp-how-ex > div { margin: 4px 0; line-height: 1.5; } .cp-arrow { text-align: center; }
 .cp-how-d { margin: 8px 0; } .cp-how-d summary { cursor: pointer; font-weight: 600; }
+.cp-block { display: inline-block; margin: 2px 0 8px; padding: 4px 10px; border: 2px solid var(--primary); border-radius: 10px; font-weight: 600; } .cp-block .kc { color: var(--primary); }

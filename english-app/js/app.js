@@ -2690,6 +2690,59 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         <div>🇺🇸 <b>${annotate(to, true)}</b> <button class="icon" data-action="say" data-text="${esc(to)}">🔊</button></div></div>` : ""}
       ${note ? `<p class="muted small">${note}</p>` : ""}</div>`;
   }
+  const nice = (x) => prettyAns(normAns(x)).replace(/\.$/, "");
+  // Une: muestra el conector como un "bloque" que se mueve, con los dos órdenes posibles y la coma.
+  function joinParts(c, s1, s2, accs) {
+    const w = normAns(connWord(c)); const n1 = normAns(s1), n2 = normAns(s2);
+    return (accs || []).map((a) => {
+      const na = normAns(a);
+      if (na.startsWith(w + " ")) {
+        const rest = na.slice(w.length + 1); const glued = rest.startsWith(n1) ? n1 : rest.startsWith(n2) ? n2 : null;
+        if (glued) return { start: true, glued, other: glued === n1 ? n2 : n1, text: nice(w + " " + glued) + ", " + lowerFirst(nice(rest.slice(glued.length).trim())) + "." };
+      }
+      const k = na.indexOf(" " + w + " ");
+      if (k > 0) { const glued = na.slice(k + w.length + 2); return { start: false, glued, other: na.slice(0, k), text: prettyAns(na) }; }
+      return { start: false, glued: "", other: "", text: prettyAns(na) };
+    });
+  }
+  function joinHow(it) {
+    const c = it.c, w = connWord(c);
+    const src = it.ex || [it.s1, it.s2, it.acc, it.es];
+    const parts = joinParts(c, src[0], src[1], src[2]);
+    const mid = parts.find((p) => !p.start), st = parts.find((p) => p.start);
+    const g = (mid || st || {}).glued;
+    const gs = [src[0], src[1]].find((x) => normAns(x) === g) || [src[0], src[1]].find((x) => g && normAns(x).endsWith(" " + g));
+    const dropped = gs && normAns(gs) !== g ? gs.split(" ")[0] : "";
+    return `<div class="cp-how"><div class="cp-how-t">👀 Mira cómo se hace · <b>${esc(w)}</b> = ${esc(c.es)}</div>
+      <p>📍 <b>¿Para qué sirve?</b> ${c.what}</p>
+      <div class="cp-how-ex"><div>1️⃣ ${annotate(src[0], true)}</div><div>2️⃣ ${annotate(src[1], true)}</div></div>
+      ${g ? `<p>🧱 <b>Paso 1 · Arma el bloque:</b> el conector se pega a la oración que completa su idea. Aquí <b>${esc(w)}</b> (${esc(c.es)}) va con <i>“${esc((gs || nice(g)).replace(/\.$/, ""))}”</i>:</p>
+        <div class="cp-block"><span class="kc">${esc(w)}</span> ${esc(lowerFirst(nice(g)))}</div>
+        ${dropped ? `<p class="muted small">✂️ Como las dos oraciones hablan de la misma persona (<b>${esc(dropped)}</b>), no se repite: <i>${esc(nice([src[0], src[1]].find((x) => x !== gs)))} ${esc(w)} <s>${esc(lowerFirst(dropped))}</s> ${esc(g)}</i>. Se dice una sola vez.</p>` : ""}` : ""}
+      <p>📏 <b>Paso 2 · Pon el bloque en su lugar:</b></p>
+      <div class="cp-how-ex">
+        ${mid ? `<div>➡️ <b>En el medio</b>${st ? " (sin coma)" : ""}:<br>🇺🇸 <b>${annotate(mid.text, true)}</b> <button class="icon" data-action="say" data-text="${esc(mid.text)}">🔊</button></div>` : ""}
+        ${st ? `<div>⬅️ <b>Al principio</b> (con coma, para separar las dos partes):<br>🇺🇸 <b>${annotate(st.text, true)}</b> <button class="icon" data-action="say" data-text="${esc(st.text)}">🔊</button></div>` : ""}
+      </div>
+      ${mid && st ? `<p class="muted small">Las dos significan lo mismo: <i>${esc(src[3])}</i> Solo cambia el orden, igual que en español (“Mientras cocinaba, sonó el teléfono” = “Sonó el teléfono mientras cocinaba”). El bloque se mueve <b>entero</b>, nunca se separa. Si va primero, pones <b>coma</b>; si va en el medio, no.</p>`
+        : `<p class="muted small">Significa: <i>${esc(src[3])}</i> Con <b>${esc(w)}</b> el bloque casi siempre va <b>en el medio</b>, entre las dos ideas.</p>`}
+      ${c.tense ? `<p class="muted small">⏱ <b>Ojo con el tiempo:</b> ${c.tense}</p>` : ""}
+    </div>`;
+  }
+  function joinSteps(it) {
+    const parts = joinParts(it.c, it.s1, it.s2, it.acc); const p = parts.find((x) => !x.start) || parts[0];
+    if (!p || !p.glued) return "";
+    const gs = [it.s1, it.s2].find((x) => normAns(x) === p.glued) || [it.s1, it.s2].find((x) => normAns(x).endsWith(" " + p.glued)) || nice(p.glued);
+    const os = [it.s1, it.s2].find((x) => x !== gs) || nice(p.other);
+    const w = connWord(it.c); const both = parts.some((x) => x.start) && parts.some((x) => !x.start);
+    return `<details class="cp-how-d"><summary>🆘 Ayúdame paso a paso con esta</summary>
+      <ol class="why-list">
+        <li><b>${esc(w)}</b> significa <b>${esc(it.c.es)}</b>.</li>
+        <li>¿Cuál de las dos oraciones va con <b>${esc(w)}</b>? → <i>“${esc(gs.replace(/\.$/, ""))}”</i>. Ese es tu bloque: <b>${esc(w)} ${esc(lowerFirst(nice(p.glued)))}</b>.${normAns(gs) !== p.glued ? ` (Sin repetir <b>${esc(gs.split(" ")[0])}</b>, porque es la misma persona.)` : ""}</li>
+        <li>La otra oración, <i>“${esc(os.replace(/\.$/, ""))}”</i>, queda igual.</li>
+        <li>${both ? "Pon el bloque <b>al final</b> (sin coma) o <b>al principio</b> (con coma). Las dos están bien." : "Pon el bloque <b>después</b> de la otra oración."}</li>
+      </ol></details>`;
+  }
   function connPracticeView() {
     const P = ctx.cp; const head = `<div class="row between"><b>🎯 Práctica de conectores${P.only ? ": " + esc(CN().find((x) => x.id === P.only).en) : ""}</b><button class="link small" data-action="connQuit">Salir</button></div>
       <div class="kq-dots">${P.items.map((_, j) => `<span class="${j < P.i ? "d" : j === P.i ? "n" : ""}"></span>`).join("")}</div>`;
@@ -2702,9 +2755,10 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     let body = "";
     if (it.k === "choose") body = `<p class="q big-q">${esc(it.s).replace("___", "<span class='blank'>___</span>")}</p>
       <div class="options">${it.opts.map((o) => `<button class="opt ${fb ? (o === it.ans ? "right" : o === fb.pick ? "wrong" : "") : ""}" ${fb ? "disabled" : ""} data-action="cpChoose" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
-    else if (it.k === "join") body = `${it.ex && !fb ? cpHow(`Así se unen dos oraciones con <b>${esc(connWord(it.c))}</b>:`, [it.ex[0], it.ex[1]], cpNice(Array.isArray(it.ex[2]) ? it.ex[2][0] : it.ex[2]), it.c.what) : ""}
-      <p><b>👉 Ahora tú:</b> une estas dos en una sola oración usando <b>${esc(connWord(it.c))}</b>.</p>
-      <div class="join-pair"><div>1️⃣ ${annotate(it.s1, true)}</div><div>2️⃣ ${annotate(it.s2, true)}</div></div><p class="muted">Significa: ${esc(it.es)}</p>`;
+    else if (it.k === "join") body = `${!fb ? joinHow(it) : ""}
+      <p><b>👉 Ahora tú:</b> une estas dos en una sola oración usando <b>${esc(connWord(it.c))}</b> (${esc(it.c.es)}).</p>
+      <div class="join-pair"><div>1️⃣ ${annotate(it.s1, true)}</div><div>2️⃣ ${annotate(it.s2, true)}</div></div><p class="muted">Significa: ${esc(it.es)}</p>
+      ${!fb ? joinSteps(it) : ""}`;
     else if (it.k === "transform") body = `<p class="muted">Esta oración está en <b>${TENSE3.find((x) => x[0] === it.from.t)[1]} · ${TYPE3.find((x) => x[0] === it.from.ty)[1]}</b>:</p>
       <div class="big-sent"><button class="icon" data-action="say" data-text="${esc(it.from.r.short)}">🔊</button> ${annotate(it.from.r.full, true)}</div>
       ${!fb ? `<details class="cp-how-d"><summary>💡 ¿Cómo se hace? (recuérdame la regla)</summary><p>${it.c.tense}</p><p>❌ <b>Negativa:</b> ${it.c.forms.neg}</p><p>❓ <b>Pregunta:</b> ${it.c.forms.q}</p></details>` : ""}
