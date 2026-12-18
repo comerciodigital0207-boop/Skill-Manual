@@ -156,7 +156,11 @@
   }
   // Lee varias líneas seguidas; cada personaje con una voz distinta cuando es posible
   // Si las voces de Claude fallan (p. ej. en el celular), se usa la voz del teléfono y no se vuelve a intentar.
-  const claudeTTS = () => (S.settings.voiceSrc !== "device" && !window.__ttsFail && !window.__ttsTmp ? window.APP_TTS : null);
+  const claudeTTS = () => {
+    // Arreglo único: si quedó puesta la voz robótica del equipo (se elegía sin querer mientras cargaban las voces de Claude), volver a Claude.
+    if (window.APP_TTS && S.settings.voiceSrc === "device" && !S.settings.vfix1) { S.settings.voiceSrc = "claude"; S.settings.vfix1 = true; save(); }
+    return S.settings.voiceSrc !== "device" && !window.__ttsFail && !window.__ttsTmp ? window.APP_TTS : null;
+  };
   // Solo si el servicio de voz de Claude no está disponible o falla de verdad. "stopped" (otra frase empezó),
   // "no_gesture", "busy" y "not_granted" no cuentan: ahí no se cambia de voz.
   function ttsFailed(retry) {
@@ -1825,6 +1829,7 @@ SCORE: ${score}/10`;
   const KQ = () => window.KATE_QUESTIONS || [];
   const CLAUDE_VOICES = [["buttery", "Cálida"], ["airy", "Suave"], ["glassy", "Clara"], ["rounded", "Redonda"]];
   function voicePicker() {
+    if (window.ARTIFACT_MODE && window.CAPS && window.CAPS.tts === undefined) return `<div class="vpick"><span class="muted">🎙 Cargando las voces…</span></div>`;
     if (window.APP_TTS && S.settings.voiceSrc !== "device") {
       return `<div class="vpick"><span class="muted">🎙 Voz de ${TEACHER}:</span>${CLAUDE_VOICES.map(([k, n]) => `<button class="chip-btn ${(S.settings.claudeVoice || "buttery") === k ? "" : "ghost"}" data-action="pickKateVoice" data-src="claude" data-v="${k}">${n}</button>`).join("")}</div>`;
     }
@@ -3374,7 +3379,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "testVoice": {
         const f = el.closest("form"); const fd2 = new FormData(f);
         const old = { voice: S.settings.voice, voiceSrc: S.settings.voiceSrc, claudeVoice: S.settings.claudeVoice, rate: S.settings.rate };
-        S.settings.voice = fd2.get("voice") || ""; if (fd2.has("voiceSrc")) S.settings.voiceSrc = fd2.get("voiceSrc"); if (fd2.has("claudeVoice")) S.settings.claudeVoice = fd2.get("claudeVoice"); S.settings.rate = parseFloat(fd2.get("rate")) || old.rate;
+        S.settings.voice = fd2.get("voice") || ""; if (fd2.has("voiceSrc")) { S.settings.voiceSrc = fd2.get("voiceSrc"); S.settings.vfix1 = true; } if (fd2.has("claudeVoice")) S.settings.claudeVoice = fd2.get("claudeVoice"); S.settings.rate = parseFloat(fd2.get("rate")) || old.rate;
         speak("Hi! How's it going? Can I get you anything today?");
         Object.assign(S.settings, old); break;
       }
@@ -3814,7 +3819,7 @@ Usa exactamente estas secciones:
       }
       case "pickKateVoice": {
         if (el.dataset.src === "claude") { S.settings.voiceSrc = "claude"; S.settings.claudeVoice = el.dataset.v; }
-        else { S.settings.voiceSrc = "device"; S.settings.voice = el.dataset.v; }
+        else { S.settings.voiceSrc = "device"; S.settings.voice = el.dataset.v; S.settings.vfix1 = true; }
         save(); rerenderKeepScroll(); speak(`Hi ${firstName()}! I'm ${TEACHER}. Do you like my voice?`); break;
       }
       case "endChat": sendChat("(Wrap up now: the student wants to finish. Close the conversation naturally in character, one or two sentences, then the 🏁 line.)", true); break;
@@ -4062,7 +4067,7 @@ Responde EXACTAMENTE con este formato:
       const s = S.settings;
       s.studyTime = fd.get("studyTime"); s.reviewTime = fd.get("reviewTime");
       s.days = fd.getAll("day").map(Number); s.rate = parseFloat(fd.get("rate")); s.voice = fd.get("voice");
-      if (fd.has("voiceSrc")) s.voiceSrc = fd.get("voiceSrc");
+      if (fd.has("voiceSrc")) { s.voiceSrc = fd.get("voiceSrc"); s.vfix1 = true; }
       if (fd.has("claudeVoice")) s.claudeVoice = fd.get("claudeVoice");
       if (fd.has("apiKey")) { s.apiKey = (fd.get("apiKey") || "").trim(); s.model = fd.get("model"); }
       S.profile.name = fd.get("name") || S.profile.name; S.profile.goal = fd.get("goal");

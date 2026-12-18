@@ -46,7 +46,7 @@
   });
 
   // ── Voces de Claude para leer en inglés (más naturales); si no hay, la app usa las del navegador ──
-  use("tts").then((t) => { window.CAPS.tts = !!t; if (t) window.APP_TTS = t; });
+  use("tts").then((t) => { window.CAPS.tts = !!t; if (t) window.APP_TTS = t; if (window.APP_RERENDER) window.APP_RERENDER(); });
 
   // ── Profesor IA con la cuenta de Claude del usuario ──
   use("sample").then((sample) => {
