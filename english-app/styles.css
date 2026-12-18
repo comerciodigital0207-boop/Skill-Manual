@@ -534,3 +534,15 @@ code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
 .wtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .wtop .blk { padding: 4px 10px; font-weight: 700; }
 .wwhy { margin-top: 4px; font-size: .92rem; }
+/* Tarjeta: resumen, frase simple y pronunciación */
+.simple-note { background: var(--good-soft); border-radius: 12px; padding: 10px 12px; margin: 8px 0; text-align: left; }
+.sum-line { background: var(--primary-soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; text-align: left; }
+.pron-box { background: var(--bg); border-radius: 12px; padding: 10px 12px; margin: 8px 0; text-align: left; }
+.pron-steps { margin: 6px 0; padding-left: 1.2rem; font-size: .92rem; }
+.pron-res { border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: var(--card); }
+.pron-res.ok { background: var(--good-soft); } .pron-res.mid { background: var(--mid-soft); } .pron-res.no { background: var(--bad-soft); }
+.pron-words { font-size: 1.15rem; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-ok { color: var(--good); font-weight: 700; } .pw-no { color: var(--bad); font-weight: 700; text-decoration: underline wavy; }
+.pairs { display: grid; gap: 6px; }
+.pair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--bg); border-radius: 10px; padding: 6px 8px; }
+.pron-say { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 6px 0; }

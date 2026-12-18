@@ -80,3 +80,8 @@ En **📚 Aprender → 🔗 Conectores**: 18 conectores (and, but, or, because, 
 - **Comprimir como nativo:** 9 reglas (contracciones, quitar *that*, quitar el sujeto repetido, respuestas cortas, *me too / so do I*, *who/which*, reducir, *question tags*).
 - **Producir (obligatorio):** práctica de 8 ejercicios — elegir, unir dos oraciones, cambiar tiempo/tipo, comprimir y decirlo tú. Prioriza los conectores que menos dominas; lo que fallas va a tus tarjetas. Forma parte del botón **Continuar** de cada día.
 - **Dominio por conector:** se marca *Dominado* con ≥6 respuestas, ≥80 % de acierto y ≥3 oraciones construidas.
+
+## 🧩 Tarjetas explicadas y 🗣 pronunciación
+- Al voltear una tarjeta: **En palabras simples** (qué quiere decir de verdad una frase hecha, p. ej. *That'll be…* = "Son… / el total es…"), una línea con el **tipo de frase y el tiempo**, y **Palabra por palabra**: cada pieza con su color, significado, forma y tiempo del verbo, y por qué va en ese lugar. Las **contracciones** se separan (That'll = That + will) y hay reglas de la frase (orden de la pregunta, ¿con *to* o sin *to*?, negativos).
+- **Pronúnciala**: escuchar normal/lento, repetir y **🎙 Repite y compara** (marca en verde/rojo las palabras que se entendieron; sin micrófono, guía para repetir en voz alta).
+- **📚 Aprender → 🗣 Pronunciación de EE. UU.**: 8 sonidos (TH, i corta/larga, schwa, T como D, -ed, S inicial, V/B, palabras que se pegan) con explicación, pares para escuchar la diferencia y frases para grabarse.

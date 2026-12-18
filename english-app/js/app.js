@@ -284,7 +284,7 @@
   }
   function dayXP(l) {
     if (!l) return 0;
-    return l.steps.length * 20 + (l.reviews || 0) * 2 + Math.min(30, Math.floor((l.speakingWords || 0) / 3)) + (l.listened ? 10 : 0) + (l.drills || 0) * 2 + (l.hw || 0) * 15 + (l.scenes || 0) * 15 + (l.convs || 0) * 15 + (l.games || 0) * 10 + (l.reads || 0) * 15 + (l.connS || 0) * 15 + Math.min(30, (l.connEx || 0) * 2);
+    return l.steps.length * 20 + (l.reviews || 0) * 2 + Math.min(30, Math.floor((l.speakingWords || 0) / 3)) + (l.listened ? 10 : 0) + (l.drills || 0) * 2 + (l.hw || 0) * 15 + (l.scenes || 0) * 15 + (l.convs || 0) * 15 + (l.games || 0) * 10 + (l.reads || 0) * 15 + (l.connS || 0) * 15 + Math.min(30, (l.connEx || 0) * 2) + (l.pron || 0) * 10;
   }
   function weekStats(offset = 0) {
     const start = (S.profile && S.profile.created) || today();
@@ -1189,11 +1189,11 @@
         ${showBack ? `<div class="back"><b>${isVerb ? esc(card.en) : annotate(card.en)}</b>${card.ex ? `<div class="ex">${annotate(card.ex)}</div>` : ""}</div>` : '<div class="muted">Toca aquí para ver la respuesta</div>'}
       </div>
       ${showBack ? "" : `<form data-form="revCheck" class="row rev-check"><input name="t" placeholder="Escríbela o díctala con el 🎤 del teclado" autocomplete="off" autocapitalize="off"><button class="btn small">Comprobar</button></form>`}
-      ${showBack ? `<div class="row center"><button class="btn small" data-action="say" data-text="${esc(card.en.split(" / ")[0])}">🔊 Escuchar</button><button class="btn small" data-action="saySlow" data-text="${esc(card.en.split(" / ")[0])}">🐢 Lento</button></div>
+      ${showBack ? `${isVerb ? `<div class="row center"><button class="btn small" data-action="say" data-text="${esc(card.en.split(" / ")[0])}">🔊 Escuchar</button><button class="btn small" data-action="saySlow" data-text="${esc(card.en.split(" / ")[0])}">🐢 Lento</button></div>` : ""}
         ${typed ? `<div class="typed-res ${typed.score >= 85 ? "ok" : typed.score >= 60 ? "mid" : "no"}">Tu respuesta: “${esc(typed.text)}” → <b>${typed.score}% igual</b> ${typed.score >= 85 ? "✅ ¡Muy bien!" : typed.score >= 60 ? "Casi: revisa las palabras que cambian." : "Compárala con la respuesta y repítela en voz alta."}</div>` : ""}
         <div class="meaning">🇪🇸 <b>Significa:</b> ${esc(card.es)}${cx ? `<br>📍 <b>Cuándo se usa:</b> ${esc(cx.when)}` : ""}</div>
         ${isVerb ? "" : wordMapHTML(card.en)}
-        ${isVerb ? `<div class="an"><div class="an-row"><span>📖</span><div>Las formas del verbo: <b>${esc(card.en)}</b>. ${esc(card.ex || "")}<br><button class="link small" data-action="openVerb" data-v="${esc(card.en.split(" · ")[0])}">Ver ejemplos en todos los tiempos</button></div></div></div>` : analysisHTML(a, card)}
+        ${isVerb ? `<div class="an"><div class="an-row"><span>📖</span><div>Las formas del verbo: <b>${esc(card.en)}</b>. ${esc(card.ex || "")}<br><button class="link small" data-action="openVerb" data-v="${esc(card.en.split(" · ")[0])}">Ver ejemplos en todos los tiempos</button></div></div></div>` : pronHTML(card.en, a)}
         ${cx ? `<div class="an"><div class="an-row tip"><span>🧩</span><div><b>Arma tu frase:</b> ${cx.build}<br>⚠️ ${esc(cx.watch)}</div></div></div>` : ""}
       <p class="muted center">¿Qué tan bien la recordaste?</p>
       <div class="grade">${[["bad", 0, "Otra vez", "No la recordé"], ["mid", 1, "Difícil", "Me costó"], ["good", 2, "Bien", "La recordé"], ["", 3, "Fácil", "Sin pensar"]].map(([c, q, n, d]) => `<button class="btn gbtn ${c}" data-action="grade" data-q="${q}"><b>${n}</b><small>${d} · ${gapLabel(nextGap(card, q))}</small></button>`).join("")}</div>
@@ -1767,7 +1767,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     let tense = "";
     if (icon === "👉") tense = "Imperativo: verbo en forma base y sin sujeto";
     else if (icon === "💬") tense = "";
-    else if (/ (will|won't|i'll|you'll|we'll|they'll|he'll|she'll|it'll) /.test(low)) tense = "Futuro con will (decisión, promesa u ofrecimiento)";
+    else if (/ (will|won't|\w+'ll) /.test(low)) tense = "Futuro con will (decisión, promesa u ofrecimiento)";
     else if (/ going to /.test(low) && !/ going to (the|my|work|school|bed|a) /.test(low)) tense = "Futuro con going to (un plan)";
     else if (/ (have|has|i've|you've|we've|they've|haven't|hasn't) /.test(low) && verbsFound.some(([w]) => (lex[w] || []).some((x) => x.type === "pp" || x.type === "pastpp"))) tense = "Presente perfecto (he / ha …ado)";
     else if (verbsFound.some(([w], k) => (lex[w] || []).some((x) => x.type === "ing")) && /( am | is | are | i'm | you're | we're | they're | he's | she's | it's | was | were )/.test(low)) tense = / (was|were) /.test(low) ? "Pasado continuo (estaba …ando)" : "Presente continuo (está pasando ahora)";
@@ -1812,13 +1812,25 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     const en = String(raw || "").split(" / ")[0].replace(/\s*\(.*?\)\s*/g, " ").trim();
     const toks = en.split(/\s+/).filter(Boolean).map((t) => t.replace(/^[“”"¿¡(]+|[“”"?!.,;:)…]+$/g, "")).filter(Boolean);
     const TO_VERBS = new Set(["want", "wants", "wanted", "need", "needs", "needed", "like", "likes", "love", "loves", "try", "tried", "have", "has", "had", "going", "would", "decided", "plan", "hope", "forgot", "learn", "started", "'d"]);
-    const low = toks.map(clean);
     const W = window.WORDS || {}, CH = window.CHUNKS || [], lex = lexicon();
+    // Contracciones: That'll → That + will, I'm → I + am… (para explicar cada parte)
+    const SUBJ_LIKE = /^(i|you|he|she|it|we|they|that|this|there|here|what|where|who|how|when|everything|everyone|nobody|somebody|something|which)$/;
+    const parts = [];
+    toks.forEach((t, i) => {
+      const m = t.match(/^(.+?)['’](ll|m|re|ve|d|s)$/i); const pre = m && m[1].toLowerCase();
+      if (!m || pre === "let" || !SUBJ_LIKE.test(pre)) { parts.push({ t }); return; }
+      const nx = clean(toks[i + 1] || ""); const nl = lex[nx] || [];
+      const suf = m[2].toLowerCase();
+      const full = { ll: "will", m: "am", re: "are", ve: "have", d: nl.some((x) => x.type === "pp" || x.type === "pastpp") && !nl.some((x) => x.type === "base") ? "had" : "would", s: nx === "got" || nx === "been" || (nl.some((x) => x.type === "pp") && !nl.some((x) => x.type === "base")) ? "has" : "is" }[suf];
+      parts.push({ t: m[1], from: t, lw: pre }, { t: "'" + m[2] + " (" + full + ")", from: t, lw: full });
+    });
+    const toks2 = parts.map((x) => x.t);
+    const low = parts.map((x) => x.lw || clean(x.t));
     const isQ = /\?\s*$/.test(en);
     const items = [];
-    for (let i = 0; i < toks.length;) {
+    for (let i = 0; i < toks2.length;) {
       let hit = null;
-      for (const [c, role, es] of CH) { const n = c.split(" ").length; if (c === "to go" && (i + n < low.length || TO_VERBS.has(low[i - 1] || ""))) continue; if (c === "have to" || c === "has to") { if (!lex[low[i + 2]]) continue; } if (low.slice(i, i + n).join(" ") === c) { hit = { w: toks.slice(i, i + n).join(" "), lw: c, role, es, chunk: true, n }; break; } }
+      for (const [c, role, es] of CH) { const n = c.split(" ").length; if (c === "to go" && (i + n < low.length || TO_VERBS.has(low[i - 1] || ""))) continue; if (c === "have to" || c === "has to") { if (!lex[low[i + 2]]) continue; } if (low.slice(i, i + n).join(" ") === c && !parts.slice(i, i + n).some((x) => x.from)) { hit = { w: toks2.slice(i, i + n).join(" "), lw: c, role, es, chunk: true, n }; break; } }
       if (!hit) {
         const w = low[i]; let role = W[w] ? W[w][0] : null, es = W[w] ? W[w][1] : "";
         const lv = lex[w];
@@ -1828,7 +1840,10 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         if (low[i - 1] === "to" && items.length && items[items.length - 1].role === "link" && !W[w]) role = "verb";
         if ((w === "you" || w === "it") && items.some((y) => y.role === "who") && items.length && ["where", "verb", "link"].includes(items[items.length - 1].role) && !(items[items.length - 1].role === "aux")) { role = "what"; es = w === "you" ? "ti / te / a usted" : "lo / la / eso"; }
         if (!role && lv) role = "verb";
-        hit = { w: toks[i], lw: w, role: role || "what", es, n: 1, lv };
+        if (w === "there" && i > 0 && !parts[i].from && low[i + 1] !== "is" && low[i + 1] !== "are" && low[i + 1] !== "was") { role = "where"; es = "allí / ahí"; }
+        if (parts[i].from && !/^'/.test(toks2[i])) { role = "who"; if (!es) es = (W[w] || [, ""])[1]; }
+        if (parts[i].from && /^'/.test(toks2[i])) { role = "aux"; es = (W[w] || [, ""])[1]; }
+        hit = { w: toks2[i], lw: w, role: role || "what", es, n: 1, lv: role === "aux" || role === "who" ? null : lv, from: parts[i].from };
       }
       items.push(hit); i += hit.n;
     }
@@ -1843,7 +1858,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       else if (x.role === "aux") {
         const base = x.lw.replace("n't", "").replace("can", "can");
         const meaning = AUX_EXPLAIN[x.lw] || AUX_EXPLAIN[base] || "";
-        if (x.lw === "let's") x.why = "Va al principio y <b>sin quién</b>: es una invitación (hagamos…). Después va el verbo <b>solo, sin to</b>.";
+        if (x.from) x.why = `Es la segunda parte de <b>${esc(x.from)}</b>: <b>'${esc(x.from.split(/['’]/)[1])}</b> = <b>${esc(x.lw)}</b>. ${meaning}`;
+        else if (x.lw === "let's") x.why = "Va al principio y <b>sin quién</b>: es una invitación (hagamos…). Después va el verbo <b>solo, sin to</b>.";
         else if (x.lw === "going to") x.why = "Futuro con un plan ya decidido: <b>be + going to + verbo base</b>.";
         else if (x.lw === "have to" || x.lw === "has to") x.why = "Obligación: <b>have to + verbo base</b> (tengo que…).";
         else if (x.lw === "would like") x.why = "Forma amable de querer: <b>would like + to + verbo</b> o + una cosa.";
@@ -1853,13 +1869,14 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       } else if (x.role === "who") {
         x.why = isQ && auxIdx > -1 && auxIdx < k ? "Es <b>quién</b> hace la acción. En la pregunta va <b>después del ayudante</b>. En inglés nunca se omite: en español “preparo” ya dice “yo”, pero en inglés hay que decir el sujeto." : "Es <b>quién</b> hace la acción. Va antes del verbo. En inglés siempre se dice (en español a veces lo quitamos; en inglés no).";
         if (/'/.test(x.lw)) x.why += " Está <b>contraído</b> (dos palabras en una), como hablan los nativos.";
+        if (x.from) x.why = `<b>${esc(x.w)}</b> = ${esc(x.es || "")}. Es <b>quién</b> (o de qué hablas) en la frase. Aquí viene pegado a la palabra que sigue: <b>${esc(x.from)}</b> es una contracción (dos palabras en una).`;
       } else if (x.role === "verb") {
         const info = x.lv ? x.lv[0] : null; const base = x.chunk ? x.lw : info ? info.base : x.lw;
         const type = x.chunk ? "base" : info ? (x.lv.find((y) => (["can", "could", "will", "would", "should", "must", "may", "might", "do", "does", "did", "to", "let's"].includes(pl) || /n't$/.test(pl)) && y.type === "base") || x.lv.find((y) => (pl === "have" || pl === "has" || pl === "had") && (y.type === "pp" || y.type === "pastpp")) || info).type : "base";
         x.verb = { base, es: x.chunk ? x.es : verbEs(base), form: FORM_NAME[type] || "" };
         const auxBefore = items.slice(0, k).reverse().find((y) => y.role === "aux" || y.role === "who" && /'(ll|m|re|s|ve|d)$/.test(y.lw));
         const ab = auxBefore ? auxBefore.lw : "";
-        x.verb.tense = /^(did|didn't)$/.test(ab) ? "pasado" : /^(will|won't|going to)$/.test(ab) || /'ll$/.test(ab) ? "futuro" : /^(can|can't)$/.test(ab) ? "presente con poder (can)" : /^(could|couldn't|would|wouldn't)$/.test(ab) || /'d$/.test(ab) ? "amable / condicional" : /^(should|shouldn't)$/.test(ab) ? "consejo (should)" : ab === "let's" ? "invitación (let's)"
+        x.verb.tense = pl === "to" ? "forma base después de to" : /^(did|didn't)$/.test(ab) ? "pasado" : /^(will|won't|going to)$/.test(ab) || /'ll$/.test(ab) ? "futuro" : /^(can|can't)$/.test(ab) ? "presente con poder (can)" : /^(could|couldn't|would|wouldn't)$/.test(ab) || /'d$/.test(ab) ? "amable / condicional" : /^(should|shouldn't)$/.test(ab) ? "consejo (should)" : ab === "let's" ? "invitación (let's)"
           : type === "ing" ? (/^(was|were)$/.test(ab) ? "pasado continuo (estaba …ando)" : "ahora mismo (…ando / …endo)") : type === "past" || (type === "pastpp" && !/^(have|has|had|haven't|hasn't)$/.test(ab) && !/'ve$/.test(ab)) ? "pasado" : type === "pp" || type === "pastpp" ? "presente perfecto (he …ado)"
           : pl === "to" ? "forma base después de to" : k === 0 ? "orden / petición" : "presente";
         if (NO_TO.has(pl) || /n't$/.test(pl) || items.slice(0, k).some((y) => y.role === "aux" && NO_TO.has(y.lw)) && type === "base" && isQ) x.why = `Va en <b>forma base</b> (sin -s, sin -ed y <b>sin to</b>) porque antes está <b>${esc(items.slice(0, k).reverse().find((y) => y.role === "aux" || NO_TO.has(y.lw)) ? items.slice(0, k).reverse().find((y) => y.role === "aux" || NO_TO.has(y.lw)).w : p)}</b>: el ayudante ya dice el tiempo y la persona, así que el verbo no cambia.`;
@@ -1871,6 +1888,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         else if (k === 0 || (k === 1 && items[0].lw === "please")) x.why = "Va <b>al principio y sin quién</b> porque es una orden o una petición.";
         else x.why = "Presente: algo que haces normalmente. Con I / you / we / they el verbo <b>no cambia</b>.";
         if (x.lw === "get started") x.why = "Es una expresión de dos palabras que va junta: <b>get started</b> = empezar. " + x.why;
+        if (x.verb.tense === "futuro") x.why += base === "be" ? " 👉 <b>will + be = será / estará</b>." : ` 👉 <b>will + ${esc(base)}</b> = futuro de “${esc((x.verb.es || base).split(" / ")[0])}”.`;
       } else if (x.role === "link") x.why = x.lw === "to" ? "Une dos verbos: el primero (want, need, like…) y el segundo en forma base. Ojo: después de can, will, do, did y let's <b>no</b> se pone to." : "Une ideas o hace la frase amable.";
       else if (x.role === "neg") x.why = "Hace la frase negativa. Va pegado al ayudante (don't, can't, isn't) o después de am / is / are.";
       else if (x.role === "where") x.why = "Va <b>antes</b> de la persona, cosa o lugar: dice para quién, dónde o hacia dónde.";
@@ -1890,20 +1908,74 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       <b>SIN to</b> después de: can, could, will, would, should, must, do, does, did, don't, let's → <i>I can <b>help</b>. Let's <b>go</b>. Did you <b>see</b>?</i><br>
       <b>CON to</b> entre dos verbos: want, need, like, love, have, going, try, would like → <i>I want <b>to</b> go. I need <b>to</b> rest. I'd like <b>to</b> order.</i><br>
       Truco: si el primero es un <b>ayudante</b>, no lleva to; si es un <b>verbo normal</b> (querer, necesitar, gustar), sí lleva to.`]);
+    const ctr = [...new Set(it.filter((x) => x.from).map((x) => x.from))];
+    const nt = it.filter((x) => /n't$/.test(x.lw)).map((x) => x.w);
+    if (ctr.length || nt.length) out.push(["✂️", "Contracciones: dos palabras pegadas", `${ctr.map((f) => { const ps = it.filter((x) => x.from === f); return `<b>${esc(f)}</b> = ${esc(ps[0].w)} + ${esc(ps[1] ? ps[1].lw : "")}`; }).concat(nt.map((w) => `<b>${esc(w)}</b> = ${esc(w.toLowerCase() === "can't" ? "can + not" : w.toLowerCase() === "won't" ? "will + not" : w.toLowerCase().replace("n't", "") + " + not")}`)).join(" · ")}<br>Los nativos casi siempre hablan así. Las más comunes: I'm = I am · it's = it is · that's = that is · I'll = I will · that'll = that will · don't = do not · can't = cannot.`]);
     if (it.some((x) => x.role === "neg" || /n't$/.test(x.lw))) out.push(["❌", "Cómo se dice “no”", "Ayudante + not: <b>don't / doesn't / didn't / can't / won't + verbo base</b>, o <b>am / is / are + not</b>."]);
     return out;
   }
   function wordMapHTML(raw) {
     const m = wordMap(raw); if (!m.items.length) return "";
-    const lit = m.items.map((x) => x.verb ? x.verb.es.split(" / ")[0] : (x.es || "").replace(/\(.*?\)/g, "").split(" / ")[0].trim()).filter(Boolean).join(" · ");
-    return `<details class="wmap" open><summary><b>🧩 Palabra por palabra</b> <span class="muted small">por qué va cada una ahí</span></summary>
+    const lit = m.items.map((x) => x.verb ? (x.verb.tense === "futuro" ? (x.verb.base === "be" ? "será" : (x.verb.es || x.verb.base).split(" / ")[0] + " (futuro)") : (x.verb.es || x.verb.base).split(" / ")[0]) : x.lw === "will" ? "" : (x.es || "").replace(/\(.*?\)/g, "").split(" / ")[0].trim()).filter(Boolean).join(" · ");
+    const a = analyzeSentence(raw);
+    const nl = " " + m.items.map((x) => x.from || x.w).join(" ").toLowerCase().replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ") + " ";
+    const note = (window.PHRASE_NOTES || []).filter(([k]) => nl.includes(" " + k + " ")).sort((x, y) => y[0].length - x[0].length)[0];
+    return `${note ? `<div class="simple-note">💡 <b>En palabras simples:</b> ${note[1]}</div>` : ""}
+      <div class="sum-line">${a.icon} <b>${esc(a.kind.split(" (")[0])}</b>${a.tense ? ` · ⏱ ${esc(a.tense)}` : ""}</div>
+      <details class="wmap" open><summary><b>🧩 Palabra por palabra</b> <span class="muted small">por qué va cada una ahí</span></summary>
       <div class="sent">${m.items.map((x) => `<span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}<small>${ROLE_NAME[x.role]}</small></span>`).join("")}</div>
-      ${lit ? `<p class="muted small">Palabra por palabra: ${esc(lit)}</p>` : ""}
+      ${lit ? `<p class="muted small">Traducción literal (palabra por palabra): <i>${esc(lit)}</i></p>` : ""}
       <div class="wrows">${m.items.map((x) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span>
         <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.es ? esc(x.es) : ""}</span></div>
         <div class="wwhy">${x.why}</div></div>`).join("")}</div>
       ${wordRules(m).map(([ic, t, b]) => `<div class="an-row tip"><span>${ic}</span><div><b>${t}</b><br>${b}</div></div>`).join("")}
     </details>`;
+  }
+  // ───── 🗣 Pronunciación: escuchar, repetir y comparar ─────
+  function pronResult(target) {
+    const r = ctx.pron && ctx.pron.target === target ? ctx.pron : null; if (!r) return "";
+    if (r.state === "rec") return `<div class="pron-res">🎙 Escuchando… di la frase y toca <b>Terminar</b>.<div class="kq-you">${esc(r.said || "…")}</div></div>`;
+    if (r.state === "nomic") return `<div class="pron-res mid">🎙 Aquí la página no puede usar el micrófono (pasa en la app de Claude del celular). Haz esto: toca <b>🐢 Lento</b>, repite la frase <b>3 veces en voz alta</b> imitando el ritmo, y luego <b>🔊 Normal</b> otra vez.</div>`;
+    const tw = words(target), sw = new Set(words(r.said || ""));
+    const ok = tw.filter((w) => sw.has(w)).length; const pct = tw.length ? Math.round((ok / tw.length) * 100) : 0;
+    return `<div class="pron-res ${pct >= 85 ? "ok" : pct >= 60 ? "mid" : "no"}"><b>${pct >= 85 ? "✅ ¡Se te entendió muy bien!" : pct >= 60 ? "👍 Casi: repite las palabras en rojo." : "🔁 Repítela más despacio, palabra por palabra."}</b>
+      <div class="pron-words">${tw.map((w) => `<span class="${sw.has(w) ? "pw-ok" : "pw-no"}">${esc(w)}</span>`).join(" ")}</div>
+      <div class="muted small">Entendí: “${esc(r.said || "")}”. Las palabras en rojo no se escucharon claras: tócalas en 🐢 Lento y repítelas.</div></div>`;
+  }
+  function pronButtons(target) {
+    const rec = ctx.pron && ctx.pron.target === target && ctx.pron.state === "rec";
+    return `<div class="row center"><button class="btn small" data-action="say" data-text="${esc(target)}">🔊 Normal</button><button class="btn small" data-action="saySlow" data-text="${esc(target)}">🐢 Lento</button>
+      <button class="btn small ${rec ? "rec-on" : "primary"}" data-action="pronRec" data-text="${esc(target)}">${rec ? "⏹ Terminar" : "🎙 Repite y compara"}</button></div>${pronResult(target)}`;
+  }
+  function pronHTML(raw, a) {
+    const en = String(raw || "").split(" / ")[0].replace(/\s*\(.*?\)\s*/g, " ").trim();
+    return `<div class="pron-box"><b>🗣 Pronúnciala</b>
+      <ol class="pron-steps"><li>Escúchala en <b>🐢 Lento</b>.</li><li>Repítela en voz alta 3 veces, imitando el ritmo.</li><li>Toca <b>🎙 Repite y compara</b> y dila: la app te muestra qué palabras se entendieron.</li></ol>
+      <p>🎵 ${a.tone}${a.sounds.length ? `<br>👂 Así suena de verdad: ${a.sounds.join(" · ")}` : ""}</p>
+      ${pronButtons(en)}</div>`;
+  }
+  function startPronRec(target) {
+    if (ctx.pron && ctx.pron.target === target && ctx.pron.state === "rec" && ctx.pron.h) { ctx.pron.h.stop(); return; }
+    if ((window.ARTIFACT_MODE && window.MIC_STATE === "no") || !SR || micBroken) { ctx.pron = { target, state: "nomic" }; rerenderKeepScroll(); return; }
+    ctx.pron = { target, state: "rec", said: "" };
+    const h = startRecognition({
+      onText: (t) => { if (ctx.pron && ctx.pron.target === target) { ctx.pron.said = t; const el = document.querySelector(".pron-res .kq-you"); if (el) el.textContent = t; } },
+      onEnd: (t) => { if (!ctx.pron || ctx.pron.target !== target) return; ctx.pron = { target, state: "done", said: (t || ctx.pron.said || "").trim() }; if (!ctx.pron.said) ctx.pron.state = micBroken ? "nomic" : "done"; dayLog().speakingWords += words(ctx.pron.said).length; save(); rerenderKeepScroll(); },
+    });
+    if (!h) { ctx.pron = { target, state: "nomic" }; rerenderKeepScroll(); return; }
+    ctx.pron.h = h; rerenderKeepScroll();
+  }
+  function pronPage() {
+    const L = window.PRON || []; const cur = L.find((x) => x.id === ctx.pronL);
+    if (!cur) return `<section class="card"><p>El inglés no se lee como se escribe. Aquí aprendes los <b>sonidos de EE. UU.</b> que más nos cuestan a los hispanohablantes, uno por uno: qué es, cómo poner la boca, y practicas escuchando y grabándote.</p>
+      <div class="hub">${L.map((x) => `<button class="hub-tile" data-action="pronOpen" data-id="${x.id}"><span class="hub-i">${x.icon}</span><span><b>${esc(x.title)}</b><small>${x.level}${(S.pronDone || {})[x.id] ? " · ✅ practicado" : ""}</small></span></button>`).join("")}</div></section>`;
+    return `<section class="card"><button class="link" data-action="pronOpen" data-id="">← Todos los sonidos</button>
+      <h2>${cur.icon} ${esc(cur.title)}</h2>
+      <div class="an"><div class="an-row"><span>❓</span><div><b>Qué es:</b> ${cur.what}</div></div><div class="an-row tip"><span>👄</span><div><b>Cómo poner la boca:</b> ${cur.mouth}</div></div></div>
+      <h3>1. Escucha la diferencia</h3><p class="muted">Toca cada palabra. Fíjate en lo que cambia.</p>
+      <div class="pairs">${cur.pairs.map(([a, b, es]) => `<div class="pair"><button class="btn small" data-action="say" data-text="${esc(a)}">🔊 ${esc(a)}</button><span class="muted">vs</span><button class="btn small" data-action="say" data-text="${esc(b)}">🔊 ${esc(b)}</button><small class="muted">${esc(es)}</small></div>`).join("")}</div>
+      <h3>2. Repite y compara</h3>${cur.say.map((t) => `<div class="pron-say"><b>${esc(t)}</b>${pronButtons(t)}</div>`).join("")}
+      <button class="btn primary big" data-action="pronFinish" data-id="${cur.id}">✅ Ya lo practiqué</button></section>`;
   }
   function analysisHTML(a, card) {
     return `<div class="an">
@@ -1915,7 +1987,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
 
   function viewGuide() {
     const tab = ctx.gtab || "hub";
-    const HUB = [["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
+    const HUB = [["pron", "🗣", "Pronunciación de EE. UU.", "Los sonidos que más nos cuestan: escucha, repite y grábate"], ["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
     if (tab === "hub") {
       return `<section class="card hero slim"><h1>📚 Aprender</h1><p class="muted">Todo lo que necesitas para entender y armar el inglés. Elige qué estudiar.</p></section>
         <section class="card"><div class="hub">${HUB.map(([k, i, t, d]) => `<button class="hub-tile" data-action="gtab" data-t="${k}"><span class="hub-i">${i}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></button>`).join("")}</div></section>
@@ -1926,6 +1998,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     if (tab === "conn") body = connPage();
     else if (tab === "games") body = gamesPage();
     else if (tab === "read") body = readingPage();
+    else if (tab === "pron") body = pronPage();
     else if (tab === "verbs") body = verbsPage();
     else if (tab === "vocab") body = vocabPage();
     else if (tab === "build") {
@@ -2539,6 +2612,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "sayEs": speakEs(el.dataset.text); break;
       case "diagAI": diagAI(); break;
       case "moreRev": ctx.moreRev = true; render(); break;
+      case "pronRec": startPronRec(el.dataset.text); break;
+      case "pronOpen": ctx.pronL = el.dataset.id || null; ctx.pron = null; stopRec(); render(); window.scrollTo(0, 0); break;
+      case "pronFinish": { S.pronDone = S.pronDone || {}; const first = !S.pronDone[el.dataset.id]; const xpBefore = dayXP(S.log[today()]); S.pronDone[el.dataset.id] = today(); const lg = dayLog(); lg.pron = (lg.pron || 0) + 1; touchStreak(); save(); ctx.pronL = null; render(); if (first) celebrate({ icon: "🗣", title: "¡Sonido practicado!", sub: "Repite estas frases unos días seguidos y el sonido se vuelve natural.", xpBefore }); else toast("¡Bien! Practicado otra vez."); break; }
       case "planStep": { const x = todayPlan(dayLog())[+el.dataset.i]; stopRec(); go(x.view, x.extra); break; }
       case "openDiag": go("settings", { diag: {} }); break;
       case "diagMic": diagMic(); break;
