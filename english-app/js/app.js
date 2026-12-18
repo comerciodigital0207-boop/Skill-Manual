@@ -1962,6 +1962,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
   // Futuro / condicional en español a partir del infinitivo (para "En esta frase")
   const ES_IRR = { tener: "tendr", hacer: "har", poder: "podr", decir: "dir", salir: "saldr", venir: "vendr", poner: "pondr", querer: "querr", saber: "sabr", haber: "habr", caber: "cabr", valer: "valdr" };
   function esConj(inf, end) { inf = (inf || "").split(" / ")[0].split(" (")[0].trim(); if (!/(ar|er|ir)$/.test(inf)) return ""; const st = ES_IRR[inf]; return st ? st + end : inf + end; }
+  // Significado de palabras sueltas desde el vocabulario por temas (hot, cold, big…)
+  let VOC_ES = null;
+  const vocabEs = (w) => { if (!VOC_ES) { VOC_ES = { iced: "con hielo / helado", hot: "caliente" }; (window.VOCAB || []).forEach((t) => t.words.forEach(([en, es]) => en.split(" / ").forEach((x) => { const k = x.toLowerCase(); if (!VOC_ES[k] && !k.includes(" ")) VOC_ES[k] = es; }))); } return VOC_ES[(w || "").toLowerCase()] || ""; };
   function auxInThis(m, k) {
     const x = m.items[k], v = m.items.slice(k + 1).find((y) => y.role === "verb"); if (!v || !v.verb) return "";
     const inf = (v.verb.es || "").split(" / "), subj = m.items.slice(0, k + 1).reverse().find((y) => y.role === "who");
@@ -1997,12 +2000,11 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         🔎 <b>Truco para saberlo:</b> si después viene otro verbo que dice la acción, es ayudante.</div>` : ""}
       <div class="sent">${m.items.map((x) => `<span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}<small>${ROLE_NAME[x.role]}</small></span>`).join("")}</div>
       ${lit ? `<p class="muted small">Traducción literal (palabra por palabra): <i>${esc(lit)}</i></p>` : ""}
-      <p class="muted small">👆 Toca cada palabra para ver qué es y por qué va ahí.</p>
-      <div class="wrows">${m.items.map((x, i) => `<details class="wrow"${x.role === "aux" || x.conn || (i === 0 && !m.items.some((y) => y.role === "aux" || y.conn)) ? " open" : ""}><summary class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span><span class="wrole">${ROLE_NAME[x.role]}</span>
-        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : x.es ? esc(x.es) : ""}</span></summary>
+      <div class="wrows">${m.items.map((x, i) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span><span class="wrole">${ROLE_NAME[x.role]}</span>
+        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : x.es || vocabEs(x.lw) ? esc(x.es || vocabEs(x.lw)) : ""}</span></div>
         ${x.role === "aux" ? auxLessonHTML(m, m.items.indexOf(x)) : ""}
         <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div>
-        ${x.conn ? `<button class="btn small" data-action="goConn" data-id="${x.conn}">🔗 Ver la lección completa de “${esc(x.w)}”</button>` : ""}</details>`).join("")}</div>
+        ${x.conn ? `<button class="btn small" data-action="goConn" data-id="${x.conn}">🔗 Ver la lección completa de “${esc(x.w)}”</button>` : ""}</div>`).join("")}</div>
       ${wordRules(m).map(([ic, t, b]) => `<div class="an-row tip"><span>${ic}</span><div><b>${t}</b><br>${b}</div></div>`).join("")}
     </details>`;
   }
