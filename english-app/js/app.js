@@ -162,8 +162,9 @@
   function ttsFailed(retry) {
     return (e) => {
       const code = e && e.code;
-      if (!["unavailable", "upstream_error", "rate_limited"].includes(code)) return;
-      if (code === "unavailable") window.__ttsFail = true;
+      if (code === "rate_limited") { if (!window.__ttsLimit) { window.__ttsLimit = true; toast("🔊 Usaste mucho la voz de Kate en esta hora. Vuelve a sonar en un rato."); } return; }
+      if (code !== "unavailable") return; // nunca cambiar a la voz robótica del equipo por un fallo pasajero
+      window.__ttsFail = true;
       if (!(window.speechSynthesis && speechSynthesis.getVoices().length)) return;
       window.__ttsTmp = true; try { retry(); } finally { window.__ttsTmp = false; }
     };
@@ -1868,7 +1869,7 @@ SCORE: ${score}/10`;
   function callTalk(text) {
     const c = ctx.call; if (!c) return;
     c.talking = true; rerenderKeepScroll();
-    speakP(text, Math.min(S.settings.rate, currentLevel() === "A1" ? 0.85 : 1)).then(() => { if (ctx.call === c) { c.talking = false; rerenderKeepScroll(); } });
+    speakP(text, S.settings.rate).then(() => { if (ctx.call === c) { c.talking = false; rerenderKeepScroll(); } });
   }
   function callRing() {
     try { const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === "suspended") A.resume();
