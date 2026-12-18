@@ -1035,6 +1035,30 @@
     return SR ? "yes" : "no";
   }
   const minWords = (u) => (u.level === "A1" ? 25 : 45);
+  // Guía frase por frase (A1): una frase a la vez, con tu nombre
+  function speakGuideHTML(u, id, guide) {
+    const name = firstName();
+    const fill = (t) => t.replace(/\{name\}/g, name);
+    const g = (ctx.sg = ctx.sg || {}); const i = g[id] || 0;
+    const done = guide.slice(0, i).map(([, en]) => `<div class="sg-done">✓ <button class="icon" data-action="say" data-text="${esc(fill(en))}">🔊</button> ${esc(fill(en))}</div>`).join("");
+    const dots = `<div class="sg-dots">${guide.map((_, k) => `<span class="${k < i ? "ok" : k === i ? "on" : ""}"></span>`).join("")}</div>`;
+    if (i >= guide.length) {
+      const all = guide.map(([, en]) => fill(en)).join(" ");
+      return `${dots}<div class="sg-card sg-end"><b>🎉 ¡Ya armaste tu respuesta completa!</b>
+        <p class="sg-en"><button class="icon" data-action="say" data-text="${esc(all)}">🔊</button> ${esc(all)}</p>
+        <p>Ahora dila <b>toda seguida</b> en voz alta en el paso 3. Puedes cambiar los datos por los tuyos.</p>
+        <button class="link" data-action="sgRestart" data-id="${id}">🔁 Practicar otra vez frase por frase</button></div>`;
+    }
+    const [inst, en, esT, tip] = guide[i];
+    return `${dots}${done}<div class="sg-card"><small class="muted">Frase ${i + 1} de ${guide.length}</small>
+      <div class="sg-inst">🎯 ${esc(inst)}</div>
+      <p class="sg-en">${annotate(fill(en), true)}</p>
+      <div class="row"><button class="btn small" data-action="say" data-text="${esc(fill(en))}">🔊 Escuchar</button><button class="btn small" data-action="saySlow" data-text="${esc(fill(en))}">🐢 Lento</button>
+        <button class="reveal" data-action="reveal">👆 Ver en español</button><span class="es" hidden>${esc(fill(esT))}</span></div>
+      ${tip ? `<p class="muted small">💡 ${esc(tip)}</p>` : ""}
+      <p class="small">🗣 Repítela <b>2 veces en voz alta</b>, imitando la voz.</p>
+      <button class="btn primary" data-action="sgNext" data-id="${id}">✅ Ya la dije</button></div>`;
+  }
   function speakingPanel(u, id) {
     const sp = (ctx.sp = ctx.sp || {});
     const st = (sp[id] = sp[id] || { text: "", secs: 0, feedback: "", score: null });
@@ -1044,7 +1068,15 @@
     const n = words(st.text).length, need = minWords(u);
     const recording = ctx.recording === id;
     const es = (window.SPEAKING_ES || {})[u.id] || "";
-    return `<div class="speak">
+    const guide = (window.SPEAK_GUIDE || {})[u.id];
+    return `<div class="speak">${guide ? `
+      <div class="sstep"><span class="snum">1</span><div class="sbody"><b>Qué vas a hacer</b>
+        <p class="sg-es">${esc(es)}</p>
+        <p class="prompt"><button class="icon" data-action="say" data-text="${esc(u.speaking)}" aria-label="Escuchar">🔊</button> ${annotate(u.speaking, true)}</p>
+        <p class="muted small">👆 Esto es lo mismo en inglés. Toca cualquier palabra para ver qué significa.</p></div></div>
+      <div class="sstep"><span class="snum">2</span><div class="sbody"><b>Arma tu respuesta frase por frase</b>
+        <p class="muted small">Te guío una frase a la vez: escúchala, repítela en voz alta y toca <b>“Ya la dije”</b>.</p>
+        ${speakGuideHTML(u, id, guide)}</div></div>` : `
       <div class="sstep"><span class="snum">1</span><div class="sbody"><b>Qué te piden</b>
         <p class="prompt"><button class="icon" data-action="say" data-text="${esc(u.speaking)}" aria-label="Escuchar">🔊</button> ${esc(u.speaking)}</p>
         ${es ? `<p class="muted">🇪🇸 ${esc(es)}</p>` : ""}</div></div>
@@ -1052,7 +1084,7 @@
       <div class="sstep"><span class="snum">2</span><div class="sbody"><b>Prepárate (30 segundos)</b>
         <p>Piensa 3 ideas sobre el tema. Intenta usar estas palabras: ${u.vocab.slice(0, 5).map((v) => `<span class="pill">${esc(v[0])}</span>`).join(" ")}</p>
         ${u.model ? `<div class="model"><b>Ejemplo para guiarte:</b> escúchalo y repítelo 2 veces. Luego dilo cambiando los datos por los tuyos.
-          <p><button class="icon" data-action="say" data-text="${esc(u.model)}" aria-label="Escuchar ejemplo">🔊</button> ${esc(u.model)}</p></div>` : ""}</div></div>
+          <p><button class="icon" data-action="say" data-text="${esc(u.model)}" aria-label="Escuchar ejemplo">🔊</button> ${esc(u.model)}</p></div>` : ""}</div></div>`}
 
       <div class="sstep"><span class="snum">3</span><div class="sbody"><b>Responde en voz alta</b> <span class="muted">(mínimo ${need} palabras)</span>
         ${writing ? `
@@ -1966,7 +1998,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
   function esConj(inf, end) { inf = (inf || "").split(" / ")[0].split(" (")[0].trim(); if (!/(ar|er|ir)$/.test(inf)) return ""; const st = ES_IRR[inf]; return st ? st + end : inf + end; }
   // Significado de palabras sueltas desde el vocabulario por temas (hot, cold, big…)
   let VOC_ES = null;
-  const vocabEs = (w) => { if (!VOC_ES) { VOC_ES = { iced: "con hielo / helado", hot: "caliente" }; (window.VOCAB || []).forEach((t) => t.words.forEach(([en, es]) => en.split(" / ").forEach((x) => { const k = x.toLowerCase(); if (!VOC_ES[k] && !k.includes(" ")) VOC_ES[k] = es; }))); } return VOC_ES[(w || "").toLowerCase()] || ""; };
+  const vocabEs = (w) => { if (!VOC_ES) { VOC_ES = { iced: "con hielo / helado", hot: "caliente", introduce: "presentar (introduce yourself = preséntate)", yourself: "tú misma / a ti misma", hello: "hola", name: "nombre", goodbye: "adiós", age: "edad", family: "familia", phone: "teléfono", number: "número", time: "hora / tiempo", things: "cosas", describe: "describir", day: "día", using: "usando", least: "menos (at least = al menos)", verbs: "verbos", people: "personas / gente", friends: "amigos", role: "papel (role-play = actuar un papel)", "role-play": "actuar un papel (simulación)", "café": "cafetería", caf: "cafetería", food: "comida", neighborhood: "barrio / vecindario" }; (window.VOCAB || []).forEach((t) => t.words.forEach(([en, es]) => en.split(" / ").forEach((x) => { const k = x.toLowerCase(); if (!VOC_ES[k] && !k.includes(" ")) VOC_ES[k] = es; }))); } return VOC_ES[(w || "").toLowerCase()] || ""; };
   function auxInThis(m, k) {
     const x = m.items[k], v = m.items.slice(k + 1).find((y) => y.role === "verb"); if (!v || !v.verb) return "";
     const inf = (v.verb.es || "").split(" / "), subj = m.items.slice(0, k + 1).reverse().find((y) => y.role === "who");
@@ -2718,6 +2750,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "gtab": ctx.gtab = el.dataset.t === "hub" ? null : el.dataset.t; ctx.verb = null; ctx.topic = null; render(); window.scrollTo(0, 0); break;
       case "openConn": ctx.conn = el.dataset.id; ctx.mx = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
       case "goConn": stopRec(); go("guide", { gtab: "conn", conn: el.dataset.id }); break;
+      case "sgNext": { ctx.sg = ctx.sg || {}; ctx.sg[el.dataset.id] = (ctx.sg[el.dataset.id] || 0) + 1; sfx(true); rerenderKeepScroll(); break; }
+      case "sgRestart": { ctx.sg = ctx.sg || {}; ctx.sg[el.dataset.id] = 0; rerenderKeepScroll(); break; }
       case "toggleSfx": S.settings.sfx = S.settings.sfx === false; save(); if (S.settings.sfx) sfx(true); rerenderKeepScroll(); break;
       case "reveal": { const t = el.nextElementSibling; if (t) { t.hidden = !t.hidden; el.classList.toggle("on", !t.hidden); el.textContent = t.hidden ? el.dataset.l || "👆 Ver en español" : "🙈 Ocultar"; } break; }
       case "connBack": ctx.conn = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
@@ -2774,7 +2808,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
           ${its.length ? its.map((x) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span><span class="wrole">${ROLE_NAME[x.role]}</span>
             <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : esc(x.es || vocabEs(x.lw) || "")}</span></div>
             ${x.role === "aux" ? auxLessonHTML(m, m.items.indexOf(x)) : ""}
-            <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div></div>`).join("") : `<p>${esc(vocabEs(tok) || "Mira la explicación en “Palabra por palabra”, más abajo.")}</p>`}
+            ${/^Es el resto de la frase/.test(x.why || "") ? "" : `<div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div>`}</div>`).join("") : `<p>${esc(vocabEs(tok) || "Mira la explicación en “Palabra por palabra”, más abajo.")}</p>`}
           <button class="btn small" data-action="vsClose">Entendido</button></div>`;
         sh.hidden = false; break;
       }
