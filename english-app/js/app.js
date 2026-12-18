@@ -1946,6 +1946,66 @@ Never write anything outside the JSON.`;
     c.hist.push({ who: "kate", en: n.en, es: n.es }); c.hintNext = n.hint; c.next = null;
     callTalk(n.en);
   }
+
+  // ───────────────────────── 🧩 Rompecabezas: piezas de colores ─────────────────────────
+  const PZ = () => window.PUZZLE || [];
+  const PZP = () => window.PUZZLE_PIECES || {};
+  const pzTile = (w, t, extra = "") => `<span class="pz-tile" style="--pc:${PZP()[t][1]}" ${extra}><small>${PZP()[t][0]}</small>${esc(w)}</span>`;
+  const pzSent = (arr) => arr.map((x) => x[0]).join(" ").replace(/^./, (c) => c.toUpperCase()) + (arr[0][1] === "Q" || arr[0][1] === "A" && /^(do|does|did)$/i.test(arr[0][0]) ? "?" : ".");
+  function pzLegend() {
+    return `<div class="pz-legend">${Object.entries(PZP()).map(([k, [n, c]]) => `<span class="pz-chip" style="--pc:${c}">${n}</span>`).join("")}</div>`;
+  }
+  function puzzlePage() {
+    const st = (S.puzzle = S.puzzle || { done: {} });
+    const z = ctx.pz;
+    if (!z) {
+      return `<p>Cada palabra es una <b>pieza</b> con su color. En inglés cada pieza tiene <b>su lugar fijo</b>, como un rompecabezas. Aprendes una pieza nueva en cada paso.</p>
+        ${pzLegend()}
+        <div class="pz-steps">${PZ().map((x, i) => `<button class="pz-step ${st.done[i] ? "ok" : ""}" data-action="pzOpen" data-i="${i}"><span class="pz-n">${st.done[i] ? "✓" : i + 1}</span><span><b>${x.t}</b><span class="pz-ex">${x.ex.map(([w, t]) => `<i style="color:${PZP()[t][1]}">${esc(w)}</i>`).join(" ")}</span></span></button>`).join("")}</div>`;
+    }
+    const step = PZ()[z.step];
+    const head = `<div class="row between"><button class="link" data-action="pzBack">← Pasos</button><span class="muted">Paso ${z.step + 1} de ${PZ().length}</span></div>
+      <h2>🧩 ${step.t}</h2>`;
+    if (z.i >= step.items.length || z.fin) {
+      return head + `<div class="pz-done">🎉 <b>¡Paso completo!</b><p>Ya sabes: ${step.t}.</p>
+        ${z.step + 1 < PZ().length ? `<button class="btn primary big" data-action="pzOpen" data-i="${z.step + 1}">Siguiente paso: ${PZ()[z.step + 1].t} →</button>` : `<p>¡Terminaste todos los pasos! 🏆</p>`}
+        <button class="link" data-action="pzOpen" data-i="${z.step}">Repetir este paso</button></div>`;
+    }
+    const it = step.items[z.i]; const ans = it[1];
+    const rule = `<div class="pz-rule"><p>${step.rule}</p><div class="pz-row">${step.ex.map(([w, t]) => pzTile(w, t)).join("")}<button class="icon" data-action="say" data-text="${esc(pzSent(step.ex))}">🔊</button></div></div>`;
+    const slots = ans.map((a, k) => { const pi = z.placed[k]; const bad = z.bad === k;
+      return pi != null ? `<button class="pz-slot full ${bad ? "bad" : ""}" data-action="pzUnplace" data-k="${k}" style="--pc:${PZP()[ans[pi][1]][1]}"><small>${PZP()[ans[pi][1]][0]}</small>${esc(ans[pi][0])}</button>`
+        : `<span class="pz-slot ${bad ? "bad" : ""}" style="--pc:${PZP()[a[1]][1]}"><small>${PZP()[a[1]][0]}</small>&nbsp;</span>`; }).join("");
+    const bank = z.order.map((idx) => z.placed.includes(idx) ? "" : `<button class="pz-tile btn-t" data-action="pzPlace" data-x="${idx}" style="--pc:${PZP()[ans[idx][1]][1]}"><small>${PZP()[ans[idx][1]][0]}</small>${esc(ans[idx][0])}</button>`).join("");
+    const full = z.placed.length === ans.length && z.placed.every((x) => x != null);
+    return head + rule + `<div class="kq-dots">${step.items.map((_, j) => `<span class="${j < z.i ? "d" : j === z.i ? "n" : ""}"></span>`).join("")}</div>
+      <p class="pz-es">🇪🇸 ${esc(it[0])}</p>
+      <p class="muted small">Pon cada pieza en el hueco de su <b>mismo color</b>.</p>
+      <div class="pz-row pz-slots">${slots}</div>
+      ${z.ok ? `<div class="pz-fb ok">✅ <b>¡Encaja!</b> <button class="icon" data-action="say" data-text="${esc(pzSent(ans))}">🔊</button> ${esc(pzSent(ans))}</div>
+        <button class="btn primary big" data-action="pzNext">Siguiente →</button>`
+      : `${z.msg ? `<div class="pz-fb mid">💡 ${z.msg}</div>` : ""}
+        <div class="pz-row pz-bank">${bank}</div>
+        <div class="row"><button class="btn primary" data-action="pzCheck" ${full ? "" : "disabled"}>Comprobar</button><button class="link" data-action="pzClear">Borrar</button></div>`}`;
+  }
+  function pzStart(i) {
+    const step = PZ()[i]; ctx.pz = { step: i, i: 0 }; pzLoad();
+  }
+  function pzLoad() {
+    const z = ctx.pz; const ans = PZ()[z.step].items[z.i] ? PZ()[z.step].items[z.i][1] : [];
+    let order = ans.map((_, k) => k); for (let t = 0; t < 6 && order.length > 1 && order.every((v, k) => v === k); t++) order = shuffle(order);
+    Object.assign(z, { placed: [], order, ok: false, msg: "", bad: null });
+  }
+  function pzCheck() {
+    const z = ctx.pz; const it = PZ()[z.step].items[z.i]; const ans = it[1];
+    const said = z.placed.map((k) => ans[k][0]).join(" ").toLowerCase();
+    const okAlt = (it[2] || []).some((a) => a.toLowerCase() === said);
+    const bad = z.placed.findIndex((k, pos) => ans[k][0].toLowerCase() !== ans[pos][0].toLowerCase());
+    if (bad === -1 || okAlt) { z.ok = true; z.bad = null; sfx(true); speak(pzSent(ans)); dayLog().points = (dayLog().points || 0) + 2; touchStreak(); save(); return; }
+    sfx(false); z.bad = bad;
+    const want = ans[bad]; const got = ans[z.placed[bad]];
+    z.msg = `En el hueco ${bad + 1} va una pieza <b style="color:${PZP()[want[1]][1]}">${PZP()[want[1]][0]}</b>${want[1] === got[1] ? `, pero no <b>${esc(got[0])}</b>. Fíjate en el orden de las palabras.` : `, y tú pusiste una pieza <b style="color:${PZP()[got[1]][1]}">${PZP()[got[1]][0]}</b>.`}`;
+  }
   function kateTalk() {
     const k = ctx.kq;
     const intro = `<section class="card kate-hero"><div class="teacher-line"><span class="avatar big">👩‍🏫</span><div>
@@ -2579,7 +2639,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
 
   function viewGuide() {
     const tab = ctx.gtab || "hub";
-    const HUB = [["ask", "💬", "Pregúntale a Kate", "Escribe en español una frase que escuchaste: te explica qué significa y por qué la dicen así"], ["pron", "🗣", "Pronunciación de EE. UU.", "Los sonidos que más nos cuestan: escucha, repite y grábate"], ["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
+    const HUB = [["puzzle", "🧩", "Rompecabezas: arma oraciones", "El inglés por piezas de colores. Un paso a la vez, sin memorizar"], ["ask", "💬", "Pregúntale a Kate", "Escribe en español una frase que escuchaste: te explica qué significa y por qué la dicen así"], ["pron", "🗣", "Pronunciación de EE. UU.", "Los sonidos que más nos cuestan: escucha, repite y grábate"], ["conn", "🔗", "Conectores: cómo unir oraciones", "Por qué va cada conector y cómo cambia en cada tiempo"], ["games", "🎮", "Juegos: imágenes y sonidos", "Mira, escucha, escribe y empareja 130 palabras"], ["read", "📖", "Lecturas cortas", "Historias ilustradas con audio y preguntas"], ["verbs", "📗", "Verbos", "Más de 130 verbos importantes: sus 5 formas y ejemplos"], ["vocab", "🗂", "Vocabulario por temas", "255 palabras: casa, comida, trabajo, salud, ciudad…"], ["build", "🧱", "Armar oraciones", "El orden de las piezas y ejemplos resueltos"], ["tenses", "⏱", "Tiempos verbales", "Presente, pasado, futuro: afirmativo, negativo y pregunta"], ["conj", "🔧", "Conjugador", "Arma cualquier oración y mira cómo cambia"], ["patterns", "🧩", "Moldes de frases", "I want to…, I'd like to…, because, so…"], ["kate", "🤖", "Arma tu frase con " + TEACHER, "Escribe en español y te lo arma en inglés"]];
     if (tab === "hub") {
       return `<section class="card hero slim"><h1>📚 Aprender</h1><p class="muted">Todo lo que necesitas para entender y armar el inglés. Elige qué estudiar.</p></section>
         <section class="card"><div class="hub">${HUB.map(([k, i, t, d]) => `<button class="hub-tile" data-action="gtab" data-t="${k}"><span class="hub-i">${i}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></button>`).join("")}</div></section>
@@ -2587,7 +2647,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     }
     const cur = HUB.find((h) => h[0] === tab) || HUB[0];
     let body = "";
-    if (tab === "ask") body = askPage();
+    if (tab === "puzzle") body = puzzlePage();
+    else if (tab === "ask") body = askPage();
     else if (tab === "conn") body = connPage();
     else if (tab === "games") body = gamesPage();
     else if (tab === "read") body = readingPage();
@@ -3686,6 +3747,13 @@ Usa exactamente estas secciones:
         celebrate({ icon: "👩‍🏫", title: "¡Clase con " + TEACHER + " completada!", sub: `${u.title}${sc != null ? " · " + sc + "% de respuestas bien" : ""}. Ahora: la tarea y el examen.`, xpBefore });
         break;
       }
+      case "pzOpen": pzStart(+el.dataset.i); render(); window.scrollTo(0, 0); break;
+      case "pzBack": ctx.pz = null; render(); break;
+      case "pzPlace": { const z = ctx.pz; const k = z.placed.findIndex((x) => x == null); const x = +el.dataset.x; if (k >= 0) z.placed[k] = x; else z.placed.push(x); z.msg = ""; z.bad = null; rerenderKeepScroll(); break; }
+      case "pzUnplace": { const z = ctx.pz; const k = +el.dataset.k; z.placed[k] = null; while (z.placed.length && z.placed[z.placed.length - 1] == null) z.placed.pop(); z.msg = ""; z.bad = null; rerenderKeepScroll(); break; }
+      case "pzClear": Object.assign(ctx.pz, { placed: [], msg: "", bad: null }); rerenderKeepScroll(); break;
+      case "pzCheck": pzCheck(); rerenderKeepScroll(); break;
+      case "pzNext": { const z = ctx.pz; z.i++; if (z.i >= PZ()[z.step].items.length) { S.puzzle = S.puzzle || { done: {} }; S.puzzle.done[z.step] = true; save(); z.fin = true; sfx(true); } else pzLoad(); rerenderKeepScroll(); break; }
       case "callStart": ctx.call = { topic: el.dataset.t, hist: [], fixes: [], turns: 0, cc: true, busy: false }; callTurn(null); break;
       case "callNew": ctx.call = null; render(); break;
       case "callSkip": callContinue(); break;
