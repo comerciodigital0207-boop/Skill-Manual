@@ -1202,7 +1202,7 @@
       <div class="flash" data-action="flip">
         <div class="muted">${isVerb ? "Di el verbo en inglés con sus formas (base · pasado · participio)" : `Dilo en inglés · ${a.icon} ${esc(a.kind.split(" (")[0])}`}</div>
         <div class="front">${esc(card.es)}${card.mistake ? ' <span class="pill bad">tu error</span>' : ""}</div>
-        ${showBack ? `<div class="back"><b>${isVerb ? esc(card.en) : annotate(card.en)}</b>${card.ex ? `<div class="ex">${annotate(card.ex)}</div>` : ""}</div>` : '<div class="muted">Toca aquí para ver la respuesta</div>'}
+        ${showBack ? `<div class="back"><b>${isVerb ? esc(card.en) : annotate(card.en, true)}</b>${card.ex ? `<div class="ex">${annotate(card.ex)}</div>` : ""}</div>` : '<div class="muted">Toca aquí para ver la respuesta</div>'}
       </div>
       ${showBack ? "" : `<form data-form="revCheck" class="row rev-check"><input name="t" placeholder="Escríbela o díctala con el 🎤 del teclado" autocomplete="off" autocapitalize="off"><button class="btn small">Comprobar</button></form>`}
       ${showBack ? `${isVerb ? `<div class="row center"><button class="btn small" data-action="say" data-text="${esc(card.en.split(" / ")[0])}">🔊 Escuchar</button><button class="btn small" data-action="saySlow" data-text="${esc(card.en.split(" / ")[0])}">🐢 Lento</button></div>` : ""}
@@ -1649,7 +1649,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
   const SUBJ_PLAIN = new Set(["i", "you", "we", "they"]); const SUBJ_3 = new Set(["he", "she", "it"]);
   const clean = (w) => (w || "").toLowerCase().replace(/[“”"¿?¡!.,;:()…]/g, "").replace(/’/g, "'");
   // Envuelve los verbos de un texto en botones tocables (escapa todo lo demás)
-  function annotate(text) {
+  // all = true: también las palabras que no son verbo se pueden tocar (muestran qué significan)
+  function annotate(text, all) {
+    const plain = (t) => { if (!all) return esc(t); const mm = t.match(/^([^A-Za-z']*)([A-Za-z'’]+)([^A-Za-z']*)$/); return mm ? `${esc(mm[1])}<button class="wt" data-action="wordTip" data-w="${esc(mm[2])}" data-s="${esc(text)}">${esc(mm[2])}</button>${esc(mm[3])}` : esc(t); };
     const lex = lexicon();
     const toks = String(text || "").split(/(\s+)/);
     const words = toks.map((t) => (/^\s+$/.test(t) ? null : clean(t)));
@@ -1659,15 +1661,15 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       if (words[i] === null) return t;
       const k = idx.indexOf(i); const w = words[i];
       const prev = k > 0 ? words[idx[k - 1]] : ""; const prev2 = k > 1 ? words[idx[k - 2]] : ""; const next = k < idx.length - 1 ? words[idx[k + 1]] : "";
-      if (!lex[w] || w.length < 2) return esc(t);
-      if (DETERMINERS.has(prev) && w !== "be") return esc(t);
-      if (prev === "to" && NOUN_AFTER_TO.has(prev2)) return esc(t);
-      if (w === "like" && /^(look|looks|looked|feel|feels|sound|sounds|something|just|kinda|is|was)$/.test(prev)) return esc(t);
-      if (w === "thanks" || w === "please") return esc(t);
-      if (/^(work|school|home|lunch|dinner|breakfast|night)$/.test(w) && /^(at|from|after|before|for|to)$/.test(prev)) return esc(t);
-      if (w === "left" && /^(turn|on|to|keep|go|the|your|my|stay|make|take)$/.test(prev)) return esc(t);
+      if (!lex[w] || w.length < 2) return plain(t);
+      if (DETERMINERS.has(prev) && w !== "be") return plain(t);
+      if (prev === "to" && NOUN_AFTER_TO.has(prev2)) return plain(t);
+      if (w === "like" && /^(look|looks|looked|feel|feels|sound|sounds|something|just|kinda|is|was)$/.test(prev)) return plain(t);
+      if (w === "thanks" || w === "please") return plain(t);
+      if (/^(work|school|home|lunch|dinner|breakfast|night)$/.test(w) && /^(at|from|after|before|for|to)$/.test(prev)) return plain(t);
+      if (w === "left" && /^(turn|on|to|keep|go|the|your|my|stay|make|take)$/.test(prev)) return plain(t);
       const m = t.match(/^([^A-Za-z']*)([A-Za-z'’]+)([^A-Za-z']*)$/);
-      if (!m) return esc(t);
+      if (!m) return plain(t);
       return `${esc(m[1])}<button class="vw" data-action="verbInfo" data-w="${esc(w)}" data-p="${esc(prev)}" data-p2="${esc(prev2)}" data-n="${esc(next)}" data-first="${k === 0 || /[.!?]$/.test(toks[idx[k - 1]] || "") ? 1 : 0}" data-past="${pastMark}">${esc(m[2])}</button>${esc(m[3])}`;
     }).join("");
   }
@@ -2762,6 +2764,20 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       }
       case "verbInfo": showVerbSheet({ w: el.dataset.w, p: el.dataset.p, p2: el.dataset.p2, n: el.dataset.n, first: el.dataset.first, past: el.dataset.past }); break;
       case "vsClose": $("#vsheet").hidden = true; break;
+      case "wordTip": {
+        const m = wordMap(el.dataset.s); const tok = el.dataset.w.toLowerCase().replace(/’/g, "'");
+        let its = m.items.filter((x) => x.w.toLowerCase() === tok || (x.from || "").toLowerCase().replace(/’/g, "'") === tok);
+        if (!its.length) its = m.items.filter((x) => x.w.toLowerCase().split(" ").includes(tok));
+        const sh = $("#vsheet");
+        sh.innerHTML = `<div class="vs-card" role="dialog" aria-label="Palabra ${esc(el.dataset.w)}"><button class="vs-x" data-action="vsClose" aria-label="Cerrar">✕</button>
+          <h3><button class="icon" data-action="say" data-text="${esc(el.dataset.w)}">🔊</button> ${esc(el.dataset.w)}</h3>
+          ${its.length ? its.map((x) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span><span class="wrole">${ROLE_NAME[x.role]}</span>
+            <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : esc(x.es || vocabEs(x.lw) || "")}</span></div>
+            ${x.role === "aux" ? auxLessonHTML(m, m.items.indexOf(x)) : ""}
+            <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div></div>`).join("") : `<p>${esc(vocabEs(tok) || "Mira la explicación en “Palabra por palabra”, más abajo.")}</p>`}
+          <button class="btn small" data-action="vsClose">Entendido</button></div>`;
+        sh.hidden = false; break;
+      }
       case "openVerb": $("#vsheet").hidden = true; stopRec(); go("guide", { gtab: "verbs", verb: el.dataset.v }); break;
       case "verbBack": ctx.verb = null; render(); break;
       case "vcat": ctx.vcat = el.dataset.c; rerenderKeepScroll(); break;
