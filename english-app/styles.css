@@ -583,3 +583,19 @@ details.fmean > summary { cursor: pointer; font-weight: 700; }
 .sg-dots span { width: 22px; height: 6px; border-radius: 3px; background: var(--line); }
 .sg-dots span.ok { background: #2fa36b; }
 .sg-dots span.on { background: var(--accent, #2f5bea); }
+.lvl-now { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.lvl-now > div { background: var(--card); border-radius: 10px; padding: 8px 10px; display: grid; }
+.lvl-now b { font-size: 1.6rem; }
+.lvl-req { padding: 4px 0; }
+.lvl-req.ok { color: #2fa36b; }
+.lx-bars { display: grid; gap: 6px; margin: 8px 0; }
+.lx-bar { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 8px; align-items: center; font-size: .9rem; }
+.lx-bar .bar span.ok { background: #2fa36b; } .lx-bar .bar span.mid { background: #e0a100; } .lx-bar .bar span.no { background: #d64545; }
+.lx-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+.lx-parts > div { background: var(--card); border-radius: 8px; padding: 6px 8px; }
+.lx-built, .lx-pieces { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; padding: 8px; border-radius: 10px; }
+.lx-built { border: 2px dashed var(--line); margin: 8px 0; }
+.lx-fb { margin-top: 10px; padding: 10px; border-radius: 10px; display: grid; gap: 8px; }
+.lx-fb.ok { background: rgba(47,163,107,.15); } .lx-fb.no { background: rgba(214,69,69,.15); }
+.lx-total { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.lx-total b { font-size: 2.4rem; } .lx-total.ok b { color: #2fa36b; }

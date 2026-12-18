@@ -293,7 +293,8 @@
     touchStreak();
     if (step.key === "test") {
       S.unitScores[u.id] = Math.max(S.unitScores[u.id] || 0, score || 0);
-      if ((score || 0) >= PASS) { S.progress.unit++; S.progress.step = 0; }
+      if ((score || 0) >= PASS) { S.progress.unit++; S.progress.step = 0;
+        const nx = C[S.progress.unit]; if (nx && nx.level !== u.level && !(S.levelCert || {})[u.level]) S.progress.levelExam = u.level; }
       else { S.progress.step = 1; } // volver a practicar antes de repetir el examen
     } else S.progress.step++;
     save();
@@ -483,7 +484,8 @@
   // ───────────────────────── Router ─────────────────────────
   let view = "today";
   let ctx = {}; // estado temporal de la vista
-  function go(v, extra) { const vs = document.getElementById("vsheet"); if (vs) vs.hidden = true; view = v; ctx = extra || {}; render(); window.scrollTo(0, 0); }
+  let lxView = null; // examen de nivel abierto a mano (no se guarda)
+  function go(v, extra) { lxView = null; const vs = document.getElementById("vsheet"); if (vs) vs.hidden = true; view = v; ctx = extra || {}; render(); window.scrollTo(0, 0); }
 
   function render() {
     const main = $("#main");
@@ -783,7 +785,105 @@
   }
 
   // ───────────────────────── CLASE ─────────────────────────
+  // ───────────────────────── 🎓 Examen de nivel ─────────────────────────
+  // Decide si ya dominas un nivel (A1, A2…) midiendo 4 habilidades: gramática, escucha, armar oraciones y hablar.
+  const LX_SEC = { grammar: ["🧩", "Gramática"], listen: ["🎧", "Entender al escuchar"], build: ["🧱", "Armar oraciones"], speak: ["🗣", "Hablar / producir"] };
+  const LX_MIN_SEC = 60;
+  function certLevel() { let top = null; LEVELS.forEach((l) => { if ((S.levelCert || {})[l]) top = l; }); return top; }
+  function buildLevelExam(lv) {
+    const us = C.filter((u) => u.level === lv);
+    const items = [];
+    shuffle(us.flatMap((u) => u.quiz.map((q) => ({ ...q, unitId: u.id })))).slice(0, 8)
+      .forEach((q) => items.push({ sec: "grammar", q: q.q, o: q.o, a: q.a, w: q.w || "", unitId: q.unitId }));
+    const voc = shuffle(us.flatMap((u) => u.vocab.map((v) => ({ en: v[0].split(" / ")[0], es: v[1], ex: v[2] || "", unitId: u.id }))));
+    voc.slice(0, 6).forEach((v) => {
+      const wrong = shuffle(voc.filter((x) => x.es !== v.es)).slice(0, 3).map((x) => x.es);
+      const o = shuffle([v.es, ...wrong]); items.push({ sec: "listen", say: v.en, o, a: o.indexOf(v.es), unitId: v.unitId, w: `<b>${esc(v.en)}</b> = ${esc(v.es)}` });
+    });
+    shuffle(voc.filter((v) => { const n = (v.ex.match(/[A-Za-z']+/g) || []).length; return n >= 4 && n <= 9; })).slice(0, 4).forEach((v) => {
+      const target = v.ex.replace(/[.!?]+$/, "").replace(/\s+/g, " ").trim();
+      items.push({ sec: "build", target, pieces: shuffle(target.split(" ")), built: [], unitId: v.unitId });
+    });
+    shuffle(us.filter((u) => (window.SPEAKING_ES || {})[u.id])).slice(0, 2).forEach((u) => items.push({ sec: "speak", es: window.SPEAKING_ES[u.id], en: u.speaking, unitId: u.id }));
+    return { lv, i: 0, items, res: [], started: today() };
+  }
+  function levelCard() {
+    const lv = currentLevel(), cert = certLevel(), us = C.filter((u) => u.level === lv);
+    const done = us.filter((u) => unitIndex(u.id) < S.progress.unit).length, nextLv = LEVELS[LEVELS.indexOf(lv) + 1];
+    const hist = ((S.levelExams || {})[lv] || []).slice(-1)[0];
+    return `<section class="card lvl-card"><h2>🎓 ¿En qué nivel estoy?</h2>
+      <div class="lvl-now"><div><small class="muted">Nivel comprobado con examen</small><b>${cert || "Todavía ninguno"}</b></div><div><small class="muted">Nivel que estás estudiando</small><b>${lv}</b></div></div>
+      ${nextLv ? `<p><b>Para pasar a ${nextLv}</b> necesitas dos cosas:</p>
+      <div class="lvl-req ${done >= us.length ? "ok" : ""}">${done >= us.length ? "✅" : "⬜"} Terminar las ${us.length} unidades de ${lv} <span class="muted">(${done}/${us.length})</span></div>
+      <div class="lvl-req ${(S.levelCert || {})[lv] ? "ok" : ""}">${(S.levelCert || {})[lv] ? "✅" : "⬜"} Aprobar el <b>examen de nivel ${lv}</b>: 80% o más en total y al menos ${LX_MIN_SEC}% en cada habilidad</div>` : ""}
+      ${hist ? `<p class="muted small">Tu último examen de ${lv} (${hist.date}): <b>${hist.overall}%</b> ${hist.pass ? "✅ aprobado" : "— aún no"}</p>${lxBars(hist.sec)}` : ""}
+      <p class="muted small">El examen mide 4 cosas: gramática, entender al escuchar, armar oraciones y hablar. Si crees que ya dominas ${lv}, puedes presentarlo antes de terminar las unidades: si lo apruebas, pasas directo a ${nextLv || "el final"}.</p>
+      ${(S.levelCert || {})[lv] ? "" : `<button class="btn primary" data-action="lxIntro" data-lv="${lv}">🎓 Presentar el examen de nivel ${lv} (unos 10 minutos)</button>`}</section>`;
+  }
+  const lxBars = (sec) => `<div class="lx-bars">${Object.entries(LX_SEC).map(([k, [ic, n]]) => sec[k] == null ? "" : `<div class="lx-bar"><span>${ic} ${n}</span><div class="bar"><span style="width:${sec[k]}%" class="${sec[k] >= 80 ? "ok" : sec[k] >= LX_MIN_SEC ? "mid" : "no"}"></span></div><b>${sec[k]}%</b></div>`).join("")}</div>`;
+  function levelExamPage(lv) {
+    const X = ctx.lx && ctx.lx.lv === lv ? ctx.lx : null;
+    if (window.__EC_TEST) window.__EC_TEST.lx = () => ctx.lx;
+    const nextLv = LEVELS[LEVELS.indexOf(lv) + 1];
+    if (!X) return `<section class="card hero slim"><h1>🎓 Examen de nivel ${lv}</h1></section>
+      <section class="card"><p>${S.progress.levelExam === lv ? `¡Terminaste todas las unidades de <b>${lv}</b>! 🎉 Antes de pasar a <b>${nextLv}</b>, este examen comprueba que de verdad dominas ${lv}.` : `Este examen comprueba si ya dominas <b>${lv}</b>. Si lo apruebas, pasas directo a <b>${nextLv}</b>.`}</p>
+        <p><b>Son 20 preguntas en 4 partes:</b></p>
+        <div class="lx-parts">${Object.values(LX_SEC).map(([ic, n]) => `<div>${ic} ${n}</div>`).join("")}</div>
+        <p>Para aprobar: <b>80% o más</b> en total y <b>al menos ${LX_MIN_SEC}%</b> en cada parte. Si no lo apruebas, te digo exactamente qué repasar y lo puedes repetir cuando quieras.</p>
+        <p class="muted small">💡 No uses traductor: el examen sirve para saber dónde estás de verdad.</p>
+        <button class="btn primary big" data-action="lxStart" data-lv="${lv}">Empezar el examen</button>
+        ${S.progress.levelExam === lv ? "" : `<button class="link" data-action="lxCancel">Volver</button>`}</section>`;
+    if (X.done) return lxResult(X);
+    const it = X.items[X.i], [ic, secName] = LX_SEC[it.sec];
+    const bar = `<div class="muted">${ic} ${secName} · pregunta ${X.i + 1} de ${X.items.length}</div><div class="bar"><span style="width:${(X.i / X.items.length) * 100}%"></span></div>`;
+    const fb = it.result != null ? `<div class="lx-fb ${it.result ? "ok" : "no"}">${it.result ? "✅ ¡Correcto!" : "❌ No era esa."} ${it.sec === "build" && !it.result ? `<br>Era: <b>${esc(it.target)}</b>` : ""}${it.sec === "speak" ? it.note : ""}${it.w ? `<div class="small">${it.w}</div>` : ""}
+      <button class="btn primary" data-action="lxNext">${X.i + 1 < X.items.length ? "Continuar" : "Ver mi resultado"}</button></div>` : "";
+    let body = "";
+    if (it.sec === "grammar") body = `<p class="muted small">Elige la respuesta correcta.</p><h2 class="q">${esc(it.q)}</h2>
+      <div class="options">${it.o.map((o, k) => `<button class="opt ${it.pick === k ? (it.result ? "right" : "wrong") : it.pick != null && k === it.a ? "right" : ""}" data-action="lxAns" data-i="${k}" ${it.pick != null ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
+    else if (it.sec === "listen") body = `<p class="muted small">Escucha y elige qué significa. Puedes escucharla las veces que quieras.</p>
+      <div class="row center"><button class="btn big" data-action="say" data-text="${esc(it.say)}">🔊 Escuchar</button><button class="btn" data-action="saySlow" data-text="${esc(it.say)}">🐢 Lento</button></div>
+      <div class="options">${it.o.map((o, k) => `<button class="opt ${it.pick === k ? (it.result ? "right" : "wrong") : it.pick != null && k === it.a ? "right" : ""}" data-action="lxAns" data-i="${k}" ${it.pick != null ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
+    else if (it.sec === "build") body = `<p class="muted small">Toca las palabras en el orden correcto para armar la oración.</p>
+      <div class="lx-built">${it.built.map((w, k) => `<button class="chip-btn" data-action="lxUnpick" data-j="${k}" ${it.result != null ? "disabled" : ""}>${esc(w)}</button>`).join("") || '<span class="muted">Tu oración aparecerá aquí…</span>'}</div>
+      <div class="lx-pieces">${it.pieces.map((w, k) => `<button class="chip-btn ghost" data-action="lxPick" data-j="${k}">${esc(w)}</button>`).join("")}</div>
+      ${it.result == null && !it.pieces.length ? `<button class="btn primary" data-action="lxBuildCheck">Revisar</button>` : ""}`;
+    else body = `<p class="muted small">Responde en inglés. Escribe o usa el 🎤 de tu teclado para dictar.</p>
+      <h2 class="q">${esc(it.es)}</h2><p class="muted small">🇺🇸 ${esc(it.en)}</p>
+      ${it.result == null ? `<form data-form="lxSpeak"><textarea name="t" rows="5" placeholder="Write your answer in English…"></textarea><button class="btn primary">Enviar mi respuesta</button></form>` : `<div class="transcript">${esc(it.text)}</div>`}`;
+    return `<section class="card hero slim"><h1>🎓 Examen de nivel ${lv}</h1></section><section class="card lx">${bar}${body}${fb}</section>`;
+  }
+  function lxScore(X) {
+    const sec = {}; Object.keys(LX_SEC).forEach((k) => { const its = X.items.filter((x) => x.sec === k); if (its.length) sec[k] = Math.round((its.reduce((n, x) => n + (x.score != null ? x.score : x.result ? 1 : 0), 0) / its.length) * 100); });
+    const vals = Object.values(sec); const overall = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    return { sec, overall, pass: overall >= 80 && vals.every((v) => v >= LX_MIN_SEC) };
+  }
+  function lxResult(X) {
+    const r = X.r, lv = X.lv, nextLv = LEVELS[LEVELS.indexOf(lv) + 1];
+    const weakUnits = [...new Set(X.items.filter((x) => !(x.score != null ? x.score >= 0.5 : x.result)).map((x) => x.unitId))].map((id) => C[unitIndex(id)]).filter(Boolean);
+    const weakSecs = Object.entries(r.sec).filter(([, v]) => v < 80).map(([k]) => LX_SEC[k][1]);
+    return `<section class="card hero slim"><h1>${r.pass ? `🎉 ¡Aprobaste ${lv}!` : `📋 Resultado del examen ${lv}`}</h1></section>
+      <section class="card"><div class="lx-total ${r.pass ? "ok" : ""}"><b>${r.overall}%</b><span>${r.pass ? `Ya tienes el nivel <b>${lv}</b> comprobado.${nextLv ? ` Sigues con <b>${nextLv}</b>.` : ""}` : `Necesitas 80% en total y ${LX_MIN_SEC}% en cada parte. Todavía no pasas a ${nextLv || "el siguiente nivel"}.`}</span></div>
+        ${lxBars(r.sec)}
+        ${weakSecs.length ? `<p>💪 <b>Lo que más debes reforzar:</b> ${weakSecs.join(", ")}.</p>` : ""}
+        ${!r.pass && weakUnits.length ? `<p><b>Repasa estas unidades:</b></p><ul>${weakUnits.map((u) => `<li>${esc(u.title)}</li>`).join("")}</ul><p class="muted small">Lo que fallaste quedó en tus tarjetas para repasarlo. Puedes repetir el examen cuando quieras (las preguntas cambian).</p>` : ""}
+        <div class="row">${r.pass ? `<button class="btn primary big" data-action="lxDone">${nextLv ? `Empezar ${nextLv}` : "Continuar"}</button>` : `<button class="btn primary" data-action="lxStart" data-lv="${lv}">🔁 Repetir el examen</button><button class="btn" data-action="lxDone">Salir y repasar</button>`}</div></section>`;
+  }
+  function lxFinish() {
+    const X = ctx.lx; X.r = lxScore(X); X.done = true;
+    S.levelExams = S.levelExams || {}; (S.levelExams[X.lv] = S.levelExams[X.lv] || []).push({ date: today(), overall: X.r.overall, sec: X.r.sec, pass: X.r.pass });
+    X.items.forEach((x) => { if (x.sec === "build" && !x.result) addCard("level", x.target, "🧱 Examen " + X.lv + ": arma esta oración", ""); if (x.sec === "listen" && !x.result) addCard("level", x.say, x.o[x.a], ""); });
+    if (X.r.pass) {
+      S.levelCert = S.levelCert || {}; S.levelCert[X.lv] = today();
+      const first = C.findIndex((u) => u.level === LEVELS[LEVELS.indexOf(X.lv) + 1]);
+      if (S.progress.levelExam === X.lv) S.progress.levelExam = null;
+      else if (first > -1 && S.progress.unit < first) { S.progress.unit = first; S.progress.step = 0; }
+    }
+    save(); sfx(X.r.pass);
+  }
   function viewClass() {
+    if (S.progress.levelExam) return levelExamPage(S.progress.levelExam);
+    if (lxView) return levelExamPage(lxView);
     if (finished()) return `<section class="card"><h2>🏆 Plan completado</h2><p>Repasa unidades desde Progreso → Temario o practica speaking con IA.</p></section>`;
     const u = curUnit(); const step = PLAN[S.progress.step];
     ctx.unit = u; ctx.mode = "class";
@@ -1167,7 +1267,7 @@
     const list = all.filter(pass);
     const groups = {};
     list.forEach((c) => { (groups[c.unitId] = groups[c.unitId] || []).push(c); });
-    const rank = (g) => ({ conn: -6, conv: -5, real: -4, verb: -3, topic: -2, custom: -1 }[g] || 0);
+    const rank = (g) => ({ level: -7, conn: -6, conv: -5, real: -4, verb: -3, topic: -2, custom: -1 }[g] || 0);
     const order = Object.keys(groups).sort((a, b) => rank(a) - rank(b) || unitIndex(b) - unitIndex(a));
     const fmt = (d) => d <= today() ? "hoy" : d === addDays(today(), 1) ? "mañana" : new Date(d + "T12:00:00").toLocaleDateString("es", { day: "numeric", month: "short" });
     return `<section class="card">
@@ -1183,7 +1283,7 @@
         <label>Ejemplo (opcional)<input name="ex" placeholder="Ej: The trip? I'm looking forward to it!"></label>
         <button class="btn primary">Guardar tarjeta</button></form></details>
     ${list.length ? order.map((id) => { const u = C[unitIndex(id)];
-      const special = { custom: "✍️ Mis palabras", conv: "💬 De mis conversaciones con " + TEACHER, real: "🇺🇸 De la vida real (escenas)", verb: "📖 Verbos", topic: "🗂 Vocabulario por temas", conn: "🔗 Conectores" };
+      const special = { custom: "✍️ Mis palabras", conv: "💬 De mis conversaciones con " + TEACHER, real: "🇺🇸 De la vida real (escenas)", verb: "📖 Verbos", topic: "🗂 Vocabulario por temas", conn: "🔗 Conectores", level: "🎓 Del examen de nivel" };
       return `<section class="card vgroup"><h3>${special[id] || (u ? `${u.level} · ${esc(u.title)}` : esc(id))} <span class="muted">(${groups[id].length})</span></h3>
         ${groups[id].map((c) => { const [k, label] = cardStatus(c);
           return `<div class="vrow" data-search="${esc((c.en + " " + c.es + " " + (c.ex || "")).toLowerCase())}">
@@ -2568,6 +2668,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     const weak = weakTopics(6);
     return `<section class="card hero slim"><h1>📈 Tu progreso</h1>
       <div class="chips"><span class="chip">Clases: <b>${lessonsDone()}</b></span><span class="chip">Horas: <b>${(totalMin / 60).toFixed(1)}</b></span><span class="chip">Palabras: <b>${Object.keys(S.cards).length}</b></span><span class="chip">🔥 <b>${S.streak.count}</b></span></div></section>
+      ${levelCard()}
       <section class="card"><h2>🗺 Mi camino</h2>
         <div class="lvl-tabs">${LEVELS.map((lv) => { const p = levelProgress(lv); return `<button class="${(ctx.pathLv || currentLevel()) === lv ? "on" : ""}" data-action="pathLv" data-lv="${lv}"><b>${lv}</b><span>${p.pct}%</span></button>`; }).join("")}</div>
         ${pathNodes(ctx.pathLv || currentLevel(), true)}</section>
@@ -2750,6 +2851,15 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "gtab": ctx.gtab = el.dataset.t === "hub" ? null : el.dataset.t; ctx.verb = null; ctx.topic = null; render(); window.scrollTo(0, 0); break;
       case "openConn": ctx.conn = el.dataset.id; ctx.mx = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
       case "goConn": stopRec(); go("guide", { gtab: "conn", conn: el.dataset.id }); break;
+      case "lxIntro": go("class"); lxView = el.dataset.lv; render(); break;
+      case "lxStart": { const lx = buildLevelExam(el.dataset.lv); go("class"); if (!S.progress.levelExam) lxView = el.dataset.lv; ctx = { lx }; render(); window.scrollTo(0, 0); break; }
+      case "lxCancel": go("progress"); break;
+      case "lxAns": { const it = ctx.lx.items[ctx.lx.i]; if (it.pick != null) break; it.pick = +el.dataset.i; it.result = it.pick === it.a; sfx(it.result); record(it.unitId, it.sec === "listen" ? "listening" : "grammar", it.result); save(); rerenderKeepScroll(); break; }
+      case "lxPick": { const it = ctx.lx.items[ctx.lx.i]; if (it.result != null) break; it.built.push(it.pieces.splice(+el.dataset.j, 1)[0]); rerenderKeepScroll(); break; }
+      case "lxUnpick": { const it = ctx.lx.items[ctx.lx.i]; if (it.result != null) break; it.pieces.push(it.built.splice(+el.dataset.j, 1)[0]); rerenderKeepScroll(); break; }
+      case "lxBuildCheck": { const it = ctx.lx.items[ctx.lx.i]; it.result = normAns(it.built.join(" ")) === normAns(it.target); sfx(it.result); record(it.unitId, "grammar", it.result); save(); rerenderKeepScroll(); speakAfter(it.target); break; }
+      case "lxNext": { ctx.lx.i++; if (ctx.lx.i >= ctx.lx.items.length) lxFinish(); render(); window.scrollTo(0, 0); break; }
+      case "lxDone": { const pass = ctx.lx && ctx.lx.r && ctx.lx.r.pass; save(); go(pass ? "class" : "progress"); break; }
       case "sgNext": { ctx.sg = ctx.sg || {}; ctx.sg[el.dataset.id] = (ctx.sg[el.dataset.id] || 0) + 1; sfx(true); rerenderKeepScroll(); break; }
       case "sgRestart": { ctx.sg = ctx.sg || {}; ctx.sg[el.dataset.id] = 0; rerenderKeepScroll(); break; }
       case "toggleSfx": S.settings.sfx = S.settings.sfx === false; save(); if (S.settings.sfx) sfx(true); rerenderKeepScroll(); break;
@@ -3310,6 +3420,14 @@ Responde EXACTAMENTE con este formato:
       const id = "custom:" + en.toLowerCase().slice(0, 60);
       S.cards[id] = { id, en, es, ex: (fd.get("ex") || "").trim(), unitId: "custom", box: 0, due: today() };
       save(); ctx.vfilter = "mine"; render(); toast("Tarjeta guardada: la repasarás hoy"); return;
+    }
+    if (kind === "lxSpeak") {
+      const it = ctx.lx.items[ctx.lx.i]; it.text = (fd.get("t") || "").trim(); const n = words(it.text).length;
+      const need = ctx.lx.lv === "A1" ? 12 : ctx.lx.lv === "A2" ? 25 : 40;
+      const en = (it.text.toLowerCase().match(/\b(i|you|he|she|we|they|is|are|am|the|a|and|my|to|in|have|was|it)\b/g) || []).length;
+      it.score = n >= need && en >= 3 ? 1 : n >= need / 2 && en >= 2 ? 0.5 : 0; it.result = it.score >= 0.5;
+      it.note = `<br>Escribiste <b>${n}</b> palabras (meta: ${need}). ${it.score === 1 ? "¡Muy bien, cumpliste la meta!" : it.score ? "Vas bien, pero di más: cuándo, dónde, con quién, por qué." : "Necesitas decir mucho más en inglés."}`;
+      sfx(it.result); record(it.unitId, "speaking", it.result); dayLog().speakingWords += n; save(); rerenderKeepScroll(); return;
     }
     if (kind === "typedSpeak") {
       const st = ctx.sp[f.dataset.id]; st.text = (fd.get("t") || "").trim(); st.secs = 0; st.feedback = ""; st.typed = true;
