@@ -156,13 +156,23 @@
   }
   // Lee varias líneas seguidas; cada personaje con una voz distinta cuando es posible
   // Si las voces de Claude fallan (p. ej. en el celular), se usa la voz del teléfono y no se vuelve a intentar.
-  const claudeTTS = () => (S.settings.voiceSrc !== "device" && !window.__ttsFail ? window.APP_TTS : null);
-  function ttsFailed(retry) { if (!window.__ttsFail) { window.__ttsFail = true; toast("🔊 Usando la voz de tu teléfono"); } retry(); }
+  const claudeTTS = () => (S.settings.voiceSrc !== "device" && !window.__ttsFail && !window.__ttsTmp ? window.APP_TTS : null);
+  // Solo si el servicio de voz de Claude no está disponible o falla de verdad. "stopped" (otra frase empezó),
+  // "no_gesture", "busy" y "not_granted" no cuentan: ahí no se cambia de voz.
+  function ttsFailed(retry) {
+    return (e) => {
+      const code = e && e.code;
+      if (!["unavailable", "upstream_error", "rate_limited"].includes(code)) return;
+      if (code === "unavailable") window.__ttsFail = true;
+      if (!(window.speechSynthesis && speechSynthesis.getVoices().length)) return;
+      window.__ttsTmp = true; try { retry(); } finally { window.__ttsTmp = false; }
+    };
+  }
   function speakLines(lines, onLine) {
     const tts = claudeTTS();
     if (tts) {
       const names = ["buttery", "airy", "glassy", "rounded"];
-      tts.speak(lines.map((l, i) => ({ text: l.text, voice: names[l.voice % names.length], rate: S.settings.rate, language: "en", id: String(i) }))).catch(() => ttsFailed(() => speakLines(lines, onLine)));
+      tts.speak(lines.map((l, i) => ({ text: l.text, voice: names[l.voice % names.length], rate: S.settings.rate, language: "en", id: String(i) }))).catch(ttsFailed(() => speakLines(lines, onLine)));
       return;
     }
     if (!window.speechSynthesis) { toast("Tu navegador no soporta lectura en voz alta"); return; }
@@ -192,7 +202,7 @@
   }
   const speakAfter = (text) => setTimeout(() => speak(text), S.settings.sfx === false ? 0 : 380);
   function speak(text, rate) {
-    if (claudeTTS()) { claudeTTS().speak(text, { rate: rate || S.settings.rate, language: "en", voice: S.settings.claudeVoice || "buttery" }).catch(() => ttsFailed(() => speak(text, rate))); return; }
+    if (claudeTTS()) { claudeTTS().speak(text, { rate: rate || S.settings.rate, language: "en", voice: S.settings.claudeVoice || "buttery" }).catch(ttsFailed(() => speak(text, rate))); return; }
     if (!window.speechSynthesis) { toast("Tu navegador no soporta lectura en voz alta"); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -202,7 +212,7 @@
     speechSynthesis.speak(u);
   }
   function speakEs(text) {
-    if (claudeTTS()) { claudeTTS().speak(text, { language: "es" }).catch(() => ttsFailed(() => speakEs(text))); return; }
+    if (claudeTTS()) { claudeTTS().speak(text, { language: "es" }).catch(ttsFailed(() => speakEs(text))); return; }
     if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text); u.lang = "es-ES"; u.rate = 1;
