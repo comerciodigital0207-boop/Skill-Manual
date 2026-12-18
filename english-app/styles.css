@@ -563,3 +563,12 @@ details.wrow[open] > summary { margin-bottom: 6px; }
 .two-kinds > div { background: var(--card); border-radius: 8px; padding: 6px 8px; }
 .two-kinds .blk { margin-right: 4px; }
 details.wrow .btn.small { margin-top: 6px; }
+.reveal { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: .85rem; cursor: pointer; }
+.reveal.on { border-style: solid; }
+.reveal + .es { display: inline-block; margin-left: 6px; font-style: italic; }
+.reveal + .es[hidden] { display: none; }
+.vex.stative { border-left: 3px solid #e0a100; padding-left: 8px; }
+details.fmean { margin: 8px 0; background: var(--card); border-radius: 10px; padding: 8px 10px; }
+details.fmean > summary { cursor: pointer; font-weight: 700; }
+.fm-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.fm-row:first-of-type { border-top: 0; }

@@ -163,6 +163,22 @@
       speechSynthesis.speak(u);
     });
   }
+  // 🔔 Sonidos de acierto / error (cortos, generados con el navegador)
+  function sfx(ok) {
+    if (S.settings.sfx === false) return;
+    try {
+      const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)());
+      if (A.state === "suspended") A.resume();
+      const t = A.currentTime + 0.02;
+      (ok ? [[659, 0, "sine"], [988, 0.1, "sine"]] : [[196, 0, "triangle"], [156, 0.14, "triangle"]]).forEach(([f, d, type]) => {
+        const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(ok ? 0.22 : 0.18, t + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + (ok ? 0.28 : 0.24)); o.connect(g); g.connect(A.destination); o.start(t + d); o.stop(t + d + 0.32);
+      });
+      if (!ok && navigator.vibrate) navigator.vibrate(60);
+    } catch (e) {}
+  }
+  const speakAfter = (text) => setTimeout(() => speak(text), S.settings.sfx === false ? 0 : 380);
   function speak(text, rate) {
     if (window.APP_TTS && S.settings.voiceSrc !== "device") { window.APP_TTS.speak(text, { rate: rate || S.settings.rate, language: "en", voice: S.settings.claudeVoice || "buttery" }).catch(() => {}); return; }
     if (!window.speechSynthesis) { toast("Tu navegador no soporta lectura en voz alta"); return; }
@@ -1714,6 +1730,22 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       : [["base", "Base", base], ["s3", "+s (he/she)", third(base)], ["ing", "-ing", ingForm(base)], ["past", "Pasado", v[1]], ["pp", "Participio", v[2]]];
     return `<div class="forms">${rows.map(([t, n, w]) => `<button class="form ${t === current ? "on" : ""}" data-action="say" data-text="${esc(w)}"><small>${n}</small><b>${esc(w)}</b></button>`).join("")}</div>`;
   }
+  const STATIVE_CAN = new Set(["like", "love", "hate", "prefer", "want", "need", "know", "seem", "mean", "agree", "cost"]);
+  // ¿Qué significa cada forma? (con el español del verbo y para qué se usa)
+  function formsMeaningHTML(base, open) {
+    const v = G().verbs.find((x) => x[0] === base); const fe = window.verbFormsES && window.verbFormsES(base); if (!v || !fe || base === "be") return "";
+    const st = (window.verbMeta(base) || {}).st, ing = ingForm(base);
+    const rows = [
+      [base, "forma base", fe.base, `Con I / you / we / they, y después de to, can, will, don't, did. <i>I ${esc(base)}…</i>`],
+      [third(base), "con -s", fe.s3, `Solo con he / she / it en presente. <i>She ${esc(third(base))}…</i>`],
+      [ing, "con -ing", fe.ing, `Es como <b>-ando / -iendo</b> en español (bail<b>ando</b>, com<b>iendo</b>). Se usa: 1) después de am / is / are para algo que pasa <b>ahora</b>${st ? "" : `: <i>I'm ${esc(ing)}</i> = estoy ${esc(fe.ing)}`}; 2) después de like / love / enjoy: <i>I love dancing</i> = me encanta bailar.`
+        + (st ? `<br>⚠️ <b>${esc(base)}</b> es un verbo de <b>estado</b> (gustos, deseos, saber, tener): casi nunca se dice <i>I'm ${esc(ing)}</i>. Se dice <i>I ${esc(base)}…</i> aunque sea ahora mismo.` : "")],
+      [v[1], "pasado", fe.past, `Una acción que ya terminó. <i>I ${esc(v[1])}…</i> (yesterday, last week).`],
+      [v[2], "participio", fe.pp, `Después de have / has: <i>I've ${esc(v[2])}…</i> = he ${esc(fe.pp)}.`]
+    ];
+    return `<details class="fmean"${open ? " open" : ""}><summary>🤔 ¿Qué significa cada forma?</summary>${rows.map(([en, n, es, use]) => `<div class="fm-row"><div><b>${esc(en)}</b> <span class="pill">${n}</span>
+      <button class="reveal" data-action="reveal" data-l="👆 ¿Qué significa?">👆 ¿Qué significa?</button><span class="es" hidden>= <b>${esc(es)}</b></span></div><div class="muted small">${use}</div></div>`).join("")}</details>`;
+  }
   function showVerbSheet(d) {
     const r = explainVerb(d.w, d.p, d.p2, d.n, d.first, d.past);
     if (!r) return;
@@ -1722,7 +1754,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       <div class="vs-head"><button class="icon" data-action="say" data-text="${esc(d.w)}">🔊</button> <b class="vs-w">${esc(d.w)}</b> <span class="pill">${esc(r.name)}</span></div>
       <p>Verbo <b>${esc(r.base)}</b>${r.info ? ` = <b>${esc(r.info[3])}</b>` : ""}</p>
       <div class="vs-why">💡 <b>¿Por qué va así aquí?</b><br>${r.why}</div>
-      <p class="muted">Las 5 formas de <b>${esc(r.base)}</b> (la que ves está resaltada):</p>${formsRow(r.base, r.type)}
+      <p class="muted">Las 5 formas de <b>${esc(r.base)}</b> (la que ves está resaltada):</p>${formsRow(r.base, r.type)}${formsMeaningHTML(r.base, false)}
       <button class="btn small" data-action="openVerb" data-v="${esc(r.base)}">📖 Ver todo sobre “${esc(r.base)}” (ejemplos en todos los tiempos)</button></div>`;
     sh.hidden = false;
   }
@@ -2003,7 +2035,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     ctx.pron = { target, state: "rec", said: "" };
     const h = startRecognition({
       onText: (t) => { if (ctx.pron && ctx.pron.target === target) { ctx.pron.said = t; const el = document.querySelector(".pron-res .kq-you"); if (el) el.textContent = t; } },
-      onEnd: (t) => { if (!ctx.pron || ctx.pron.target !== target) return; ctx.pron = { target, state: "done", said: (t || ctx.pron.said || "").trim() }; if (!ctx.pron.said) ctx.pron.state = micBroken ? "nomic" : "done"; dayLog().speakingWords += words(ctx.pron.said).length; save(); rerenderKeepScroll(); },
+      onEnd: (t) => { if (!ctx.pron || ctx.pron.target !== target) return; ctx.pron = { target, state: "done", said: (t || ctx.pron.said || "").trim() }; if (!ctx.pron.said) ctx.pron.state = micBroken ? "nomic" : "done"; else { const tw = words(target), sw = new Set(words(ctx.pron.said)); sfx(tw.length && tw.filter((w) => sw.has(w)).length / tw.length >= 0.85); } dayLog().speakingWords += words(ctx.pron.said).length; save(); rerenderKeepScroll(); },
     });
     if (!h) { ctx.pron = { target, state: "nomic" }; rerenderKeepScroll(); return; }
     ctx.pron.h = h; rerenderKeepScroll();
@@ -2075,7 +2107,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
           ${r.short ? `<p>🗣 <b>Al hablar (contraído):</b> ${esc(r.short)}</p>` : ""}
           ${chips(r.parts)}
           ${r.answer ? `<p>💬 <b>Respuesta corta:</b> ${esc(r.answer)}</p>` : ""}
-          <p class="muted">⏱ <b>${esc(tinfo.name)}</b>: ${esc(tinfo.use)} ${cj.verb === "be" && cj.tense === "cont" ? "<br>⚠️ “be” casi nunca se usa en -ing (being); usa el presente simple." : ""}</p>
+          <p class="muted">⏱ <b>${esc(tinfo.name)}</b>: ${esc(tinfo.use)} ${cj.verb === "be" && cj.tense === "cont" ? "<br>⚠️ “be” casi nunca se usa en -ing (being); usa el presente simple." : cj.tense === "cont" && (window.verbMeta(cj.verb) || {}).st ? `<br>⚠️ “${esc(cj.verb)}” es un verbo de <b>estado</b> (gustos, deseos, saber, tener): casi nunca va en -ing. Mejor usa el presente simple, aunque sea ahora mismo.` : ""}</p>
           ${vinfo ? `<p class="muted">📚 <b>${vinfo[0]}</b> (${vinfo[3]}) · pasado: <b>${vinfo[1]}</b> · participio: <b>${vinfo[2]}</b>${vinfo[1].endsWith("ed") ? " (regular)" : " (irregular: apréndelo de memoria)"}</p>` : ""}
           <button class="btn small" data-action="cjCard">➕ Guardar esta oración en mis tarjetas</button></section>
         <section class="card"><h2>🔧 Conjugador: arma tu oración</h2><p class="muted">Elige las piezas y mira cómo se arma la oración, pieza por pieza. Cambia una sola cosa a la vez para ver qué cambia.</p>
@@ -2304,10 +2336,10 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     else if (it.k === "transform") { const tgt = it.to.r; ok = [tgt.full, tgt.short, tgt.alt, contractAll(tgt.alt || "")].filter(Boolean).some((x) => normAns(x) === n); close = !ok && similarity(tgt.full, t) >= 80; correct = tgt.short; why = "<ul class='why-list'>" + tgt.notes.map((x) => `<li>${x}</li>`).join("") + "</ul>"; kind = "rule"; }
     else if (it.k === "compress") { const alts = it.after.split(" / "); ok = alts.some((a) => normAns(a) === n || normAns(a.split(" — ").pop()) === n); close = !ok && alts.some((a) => similarity(a, t) >= 75); correct = it.after; why = `<b>${esc(it.cp.title)}:</b> ${esc(it.cp.why)} <span class="muted">(${esc(it.cp.use)})</span>`; kind = "prod"; }
     else if (it.k === "speak") { const sim = similarity(it.model, t); const word = connWord(it.c).toLowerCase(); const has = normAns(t).includes(normAns(word)) || (it.c.id === "that" && sim >= 70) || sim >= 85; ok = has && sim >= 55 && words(t).length >= 4; close = !ok && has && words(t).length >= 3; correct = it.model; why = ok ? `¡Bien! Usaste <b>${esc(word)}</b>. Compara con la versión modelo y repítela en voz alta.` : has ? "Usaste el conector, pero revisa el resto de la oración comparándola con el modelo." : `Te faltó usar <b>${esc(word)}</b>. Repite la versión modelo en voz alta.`; kind = "speak"; dayLog().speakingWords += words(t).length; }
-    P.fb = { ok, close, yours: t, correct, why }; P.res.push(ok);
+    P.fb = { ok, close, yours: t, correct, why }; P.res.push(ok); sfx(ok);
     recordConn(it.c.id, kind, ok);
     if (!ok) addCard("conn", correct, `🔗 ${it.c.en.split(" / ")[0]} (${it.c.es})${it.es ? ": " + it.es : ""}`, it.k === "transform" ? `Cámbiala a ${TENSE3.find((x) => x[0] === it.to.t)[1]} ${TYPE3.find((x) => x[0] === it.to.ty)[1]}` : "🔗 Práctica de conectores");
-    save(); rerenderKeepScroll(); speak(correct);
+    save(); rerenderKeepScroll(); speakAfter(correct);
   }
   const prettyAns = (a) => { let s = a.replace(/\bi\b/g, "I").replace(/\bim\b/g, "I'm").replace(/\bill\b/g, "I'll").replace(/\bdont\b/g, "don't").replace(/\bdidnt\b/g, "didn't").replace(/\bits\b/g, "it's").replace(/\bwell\b(?= (stay|be))/g, "we'll").replace(/\byoure\b/g, "you're").replace(/\bcali\b/g, "Cali").replace(/\bmiami\b/g, "Miami"); return s.charAt(0).toUpperCase() + s.slice(1) + "."; };
   function compressPage() {
@@ -2378,8 +2410,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
   }
   function gameAnswer(ok, picked) {
     const g = ctx.game; const it = g.items[g.i].it;
-    g.pick = picked || "x"; g.pickOk = ok; if (ok) g.ok++; else g.missed.push(it);
-    record(curUnit().id, "vocab", ok); speak(it[0]); save(); rerenderKeepScroll();
+    g.pick = picked || "x"; g.pickOk = ok; if (ok) g.ok++; else g.missed.push(it); sfx(ok);
+    record(curUnit().id, "vocab", ok); speakAfter(it[0]); save(); rerenderKeepScroll();
   }
   function endGame() {
     const g = ctx.game; const xpBefore = dayXP(S.log[today()]);
@@ -2414,27 +2446,36 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       const v = G().verbs.find((x) => x[0] === ctx.verb);
       const [base, past, pp, es, comp] = v;
       const ex = (o) => conjugate(Object.assign({ verb: base, comp, wh: "" }, o));
+      const meta = (window.verbMeta && window.verbMeta(base)) || {}, ES = (window.verbES && window.verbES(base)) || {};
+      const I = meta.it ? "it" : "I", Y = meta.it ? "it" : "you";
       const lines = [
-        ["Presente (I / you / we / they)", ex({ subj: "I", tense: "pres", type: "aff" }), "Hábitos y rutinas"],
-        ["Presente (he / she / it)", ex({ subj: "she", tense: "pres", type: "aff" }), "Con he / she / it lleva -s"],
-        ["Presente negativo", ex({ subj: "I", tense: "pres", type: "neg" }), "don't / doesn't + base"],
-        ["Pregunta en presente", ex({ subj: "you", tense: "pres", type: "q" }), "Do / Does + sujeto + base"],
-        ["Ahora mismo (continuo)", ex({ subj: "I", tense: "cont", type: "aff" }), "am / is / are + -ing"],
-        ["Pasado", ex({ subj: "I", tense: "past", type: "aff" }), "Acción terminada"],
-        ["Pasado negativo", ex({ subj: "I", tense: "past", type: "neg" }), "didn't + base"],
-        ["Pregunta en pasado", ex({ subj: "you", tense: "past", type: "q" }), "Did + sujeto + base"],
-        ["Futuro (plan)", ex({ subj: "I", tense: "goingto", type: "aff" }), "am / is / are going to + base"],
-        ["Futuro (decisión / promesa)", ex({ subj: "I", tense: "will", type: "aff" }), "will + base"],
-        ["Experiencia (presente perfecto)", ex({ subj: "I", tense: "perf", type: "aff" }), "have / has + participio"],
-        ["Puedo", ex({ subj: "I", tense: "can", type: "aff" }), "can + base"]
-      ].filter(([n]) => !(base === "be" && n.startsWith("Ahora")));
+        ["pres", meta.it ? "Presente" : "Presente (I / you / we / they)", ex({ subj: I, tense: "pres", type: "aff" }), meta.it ? "Con it lleva -s" : "Hábitos y rutinas"],
+        ["she", "Presente (he / she / it)", ex({ subj: "she", tense: "pres", type: "aff" }), "Con he / she / it lleva -s"],
+        ["neg", "Presente negativo", ex({ subj: I, tense: "pres", type: "neg" }), "don't / doesn't + base"],
+        ["q", "Pregunta en presente", ex({ subj: Y, tense: "pres", type: "q" }), "Do / Does + sujeto + base"],
+        ["cont", "Ahora mismo (continuo)", ex({ subj: I, tense: "cont", type: "aff" }), "am / is / are + -ing"],
+        ["past", "Pasado", ex({ subj: I, tense: "past", type: "aff" }), "Acción terminada"],
+        ["pastneg", "Pasado negativo", ex({ subj: I, tense: "past", type: "neg" }), "didn't + base"],
+        ["pastq", "Pregunta en pasado", ex({ subj: Y, tense: "past", type: "q" }), "Did + sujeto + base"],
+        ["goingto", "Futuro (plan)", ex({ subj: I, tense: "goingto", type: "aff" }), "am / is / are going to + base"],
+        ["will", "Futuro (decisión / promesa)", ex({ subj: I, tense: "will", type: "aff" }), "will + base"],
+        ["perf", "Experiencia (presente perfecto)", ex({ subj: I, tense: "perf", type: "aff" }), "have / has + participio"],
+        ["can", "Puedo", ex({ subj: I, tense: "can", type: "aff" }), "can + base"]
+      ].filter(([k]) => !(base === "be" && k === "cont") && !(meta.it && k === "she") && !(STATIVE_CAN.has(base) && k === "can"));
+      const plain = (r) => esc(r.short || r.full);
       return `<section class="card"><button class="link" data-action="verbBack">← Todos los verbos</button>
         <h2><button class="icon" data-action="say" data-text="${esc(base)}">🔊</button> ${esc(base)} <span class="muted">= ${esc(es)}</span></h2>
-        ${formsRow(base, "")}
+        ${formsRow(base, "")}${formsMeaningHTML(base, true)}
         <p class="muted">${past.endsWith("ed") || past === base + "d" ? "✅ Verbo <b>regular</b>: el pasado se forma con -ed." : "⚠️ Verbo <b>irregular</b>: el pasado y el participio se aprenden de memoria."}</p></section>
         <section class="card"><h2>Cómo se usa en cada tiempo</h2>
-        ${lines.map(([n, r, why]) => `<div class="vex"><small>${esc(n)} · <span class="muted">${esc(why)}</span></small>
-          <div><button class="icon" data-action="say" data-text="${esc(r.short || r.full)}">🔊</button> <b>${esc(r.full)}</b>${r.short ? ` <span class="muted">(al hablar: ${esc(r.short)})</span>` : ""}</div></div>`).join("")}
+        <p class="muted small">💪 Primero intenta entender la frase tú sola. Si no la entiendes, toca <b>👆 Ver en español</b>.</p>
+        ${lines.map(([k, n, r, why]) => k === "cont" && meta.st ? `<div class="vex stative"><small>${esc(n)} · <span class="muted">${esc(why)}</span></small>
+          <div>❌ <s>${esc(r.full)}</s> → ✅ <button class="icon" data-action="say" data-text="${esc(ex({ subj: I, tense: "pres", type: "aff" }).full)}">🔊</button> <b>${esc(ex({ subj: I, tense: "pres", type: "aff" }).full)}</b></div>
+          <div class="small">⚠️ <b>${esc(base)}</b> es un verbo de <b>estado</b> (gustos, deseos, saber, tener, entender). Estos verbos casi nunca van en -ing, aunque hables de ahora mismo: se dice <i>${esc(ex({ subj: I, tense: "pres", type: "aff" }).full.replace(/\.$/, ""))}</i>, no <i>${esc(r.full.replace(/\.$/, ""))}</i>.</div>
+          ${ES.pres ? `<button class="reveal" data-action="reveal">👆 Ver en español</button><span class="es" hidden>${esc(ES.pres)}</span>` : ""}</div>`
+          : `<div class="vex"><small>${esc(n)} · <span class="muted">${esc(why)}</span></small>
+          <div><button class="icon" data-action="say" data-text="${plain(r)}">🔊</button> <b>${esc(r.full)}</b>${r.short ? ` <span class="muted">(al hablar: ${esc(r.short)})</span>` : ""}</div>
+          ${ES[k] ? `<button class="reveal" data-action="reveal">👆 Ver en español</button><span class="es" hidden>${esc(ES[k])}</span>` : ""}</div>`).join("")}
         <div class="row"><button class="btn small" data-action="verbCard" data-v="${esc(base)}">➕ Guardar en mis tarjetas</button>
         <button class="btn small" data-action="verbConj" data-v="${esc(base)}">🔧 Practicarlo en el conjugador</button></div></section>`;
     }
@@ -2586,6 +2627,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         <p class="muted">Las notificaciones del navegador solo funcionan con la app abierta o instalada. Para alarmas 100% fiables en el celular, descarga el calendario y ábrelo con Google Calendar / Calendario de iPhone:</p>
         <button type="button" class="btn" data-action="ics">📅 Descargar alarmas (.ics)</button>
         <h2>🔊 Voz</h2>
+        <div class="row between"><span>🔔 Sonidos de acierto y error</span><button type="button" class="btn small ${s.sfx === false ? "" : "primary"}" data-action="toggleSfx">${s.sfx === false ? "Apagados" : "Encendidos"}</button></div>
         <label>Velocidad de lectura<input type="range" name="rate" min="0.6" max="1.2" step="0.05" value="${s.rate}"></label>
         ${window.APP_TTS ? `<label>Voces<select name="voiceSrc"><option value="claude" ${s.voiceSrc !== "device" ? "selected" : ""}>Voces de Claude (más naturales)</option><option value="device" ${s.voiceSrc === "device" ? "selected" : ""}>Voces de este dispositivo</option></select></label>
         <label>Voz de Claude<select name="claudeVoice">${[["buttery", "Buttery (cálida)"], ["airy", "Airy (suave)"], ["glassy", "Glassy (clara)"], ["rounded", "Rounded (redonda)"]].map(([k, n]) => `<option value="${k}" ${(s.claudeVoice || "buttery") === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}
@@ -2646,7 +2688,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "answer": {
         const st = ctx.quiz[el.dataset.quiz]; const qi = +el.dataset.q; const oi = +el.dataset.o; const q = st.items[qi];
         if (st.answers[qi]) break;
-        const ok = oi === q.a; st.answers[qi] = { pick: oi, ok };
+        const ok = oi === q.a; st.answers[qi] = { pick: oi, ok }; sfx(ok);
         const u = ctx.unit; const uid = q.unitId || u.id;
         record(uid, "grammar", ok, ok ? null : { q: q.q, correct: q.o[q.a], pick: q.o[oi] });
         if (!ok) addMistakeCard(uid, q.q.replace("___", "…"), q.q.replace("___", q.o[q.a]));
@@ -2672,6 +2714,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "gtab": ctx.gtab = el.dataset.t === "hub" ? null : el.dataset.t; ctx.verb = null; ctx.topic = null; render(); window.scrollTo(0, 0); break;
       case "openConn": ctx.conn = el.dataset.id; ctx.mx = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
       case "goConn": stopRec(); go("guide", { gtab: "conn", conn: el.dataset.id }); break;
+      case "toggleSfx": S.settings.sfx = S.settings.sfx === false; save(); if (S.settings.sfx) sfx(true); rerenderKeepScroll(); break;
+      case "reveal": { const t = el.nextElementSibling; if (t) { t.hidden = !t.hidden; el.classList.toggle("on", !t.hidden); el.textContent = t.hidden ? el.dataset.l || "👆 Ver en español" : "🙈 Ocultar"; } break; }
       case "connBack": ctx.conn = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
       case "openCompress": ctx.compress = true; ctx.conn = null; render(); window.scrollTo(0, 0); break;
       case "mxSet": ctx.mx[el.dataset.k] = el.dataset.v; rerenderKeepScroll(); { const c = CN().find((x) => x.id === ctx.conn); const r = c && connectorSentence(c, ctx.mx.tense, ctx.mx.type); if (r && !r.unavailable) speak(r.short); } break;
@@ -2707,7 +2751,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       case "readEs": ctx.rd.es = !ctx.rd.es; rerenderKeepScroll(); break;
       case "readLine": ctx.rd.open[el.dataset.i] = true; rerenderKeepScroll(); break;
       case "readAll": case "readSlow": { const r = window.READINGS.find((x) => x.id === ctx.reading); if (a === "readSlow") { const old = S.settings.rate; S.settings.rate = 0.7; speakLines(r.lines.map(([en]) => ({ text: en, voice: 0 }))); S.settings.rate = old; } else speakLines(r.lines.map(([en]) => ({ text: en, voice: 0 }))); const lg = dayLog(); if (!lg.listened) { lg.listened = true; save(); } break; }
-      case "readQ": { const r = window.READINGS.find((x) => x.id === ctx.reading); const qi = +el.dataset.q; if (ctx.rd.quiz[qi] != null) break; ctx.rd.quiz[qi] = +el.dataset.o; record(curUnit().id, "listening", +el.dataset.o === r.quiz[qi][2]); save(); rerenderKeepScroll(); break; }
+      case "readQ": { const r = window.READINGS.find((x) => x.id === ctx.reading); const qi = +el.dataset.q; if (ctx.rd.quiz[qi] != null) break; ctx.rd.quiz[qi] = +el.dataset.o; sfx(+el.dataset.o === r.quiz[qi][2]); record(curUnit().id, "listening", +el.dataset.o === r.quiz[qi][2]); save(); rerenderKeepScroll(); break; }
       case "readDone": {
         const r = window.READINGS.find((x) => x.id === ctx.reading); const ok = r.quiz.filter(([, , a], qi) => ctx.rd.quiz[qi] === a).length;
         const xpBefore = dayXP(S.log[today()]); S.reads = S.reads || {}; S.reads[r.id] = { date: today(), score: ok };
@@ -2729,7 +2773,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         ctx.vq = { topic: t.id, i: 0, ok: 0, pick: null, items: shuffle(t.words).slice(0, 8).map(([en, es]) => ({ en, es, opts: shuffle([en, ...shuffle(pool.filter((x) => x !== en)).slice(0, 3)]) })) };
         rerenderKeepScroll(); break;
       }
-      case "tqAns": { const q = ctx.vq; const it = q.items[q.i]; if (q.pick) break; q.pick = el.dataset.v; const ok = q.pick === it.en; if (ok) q.ok++; else { addCard("topic", it.en, it.es, ""); } record(curUnit().id, "vocab", ok); speak(it.en); save(); rerenderKeepScroll(); break; }
+      case "tqAns": { const q = ctx.vq; const it = q.items[q.i]; if (q.pick) break; q.pick = el.dataset.v; const ok = q.pick === it.en; sfx(ok); if (ok) q.ok++; else { addCard("topic", it.en, it.es, ""); } record(curUnit().id, "vocab", ok); speak(it.en); save(); rerenderKeepScroll(); break; }
       case "tqNext": ctx.vq.i++; ctx.vq.pick = null; rerenderKeepScroll(); break;
       case "pickTense": ctx.tense = el.dataset.t; rerenderKeepScroll(); break;
       case "tryConj": ctx.gtab = "conj"; ctx.cj = Object.assign(ctx.cj || { subj: "she", verb: "work", type: "aff", wh: "", comp: "from home" }, { tense: el.dataset.t }); render(); window.scrollTo(0, 0); break;
@@ -2779,7 +2823,7 @@ Usa exactamente estas secciones, cortas y claras:
         ctx.sc.phase = "reveal"; speak(sceneText(l[3] || l[1])); rerenderKeepScroll(); break;
       }
       case "sceneGrade": {
-        const ok = el.dataset.ok === "1";
+        const ok = el.dataset.ok === "1"; sfx(ok);
         if (ok) { if (!ctx.sc.missed) ctx.sc.ok++; ctx.sc.missed = false; ctx.sc.i++; ctx.sc.phase = "prompt"; }
         else { ctx.sc.missed = true; ctx.sc.phase = "prompt"; toast("Escúchala otra vez y repítela 🔁"); }
         record(curUnit().id, "speaking", ok); dayLog().speakingWords += 4; save(); afterSceneStep(); break;
@@ -2822,7 +2866,7 @@ Muestra cómo hablan de verdad en Estados Unidos sobre este tema, en lenguaje co
       }
       case "drillReveal": { const d = ctx.drill; d.phase = "reveal"; speak(d.queue[d.i].en); rerenderKeepScroll(); break; }
       case "drillGrade": {
-        const d = ctx.drill; const it = d.queue[d.i]; const ok = el.dataset.ok === "1";
+        const d = ctx.drill; const it = d.queue[d.i]; const ok = el.dataset.ok === "1"; sfx(ok);
         if (ok) { if (!it.missed) d.right++; } else {
           if (!it.missed) d.wrong++;
           it.missed = true; d.queue.splice(Math.min(d.queue.length, d.i + 4), 0, { ...it }); // vuelve 3 tarjetas después
@@ -2871,12 +2915,12 @@ Usa exactamente estas secciones:
         const o = ctx.order[+el.dataset.i]; if (o.result) break;
         if (a === "pick") { o.built.push(o.pieces.splice(+el.dataset.j, 1)[0]); }
         else { o.pieces.push(o.built.splice(+el.dataset.j, 1)[0]); }
-        if (!o.pieces.length) { const ok = o.built.join(" ") === o.target.replace(/[.?!]$/, ""); o.result = ok ? "ok" : "bad"; record(ctx.unit.id, "grammar", ok, ok ? null : { q: "Ordenar: " + o.target, correct: o.target, pick: o.built.join(" ") }); save(); }
+        if (!o.pieces.length) { const ok = o.built.join(" ") === o.target.replace(/[.?!]$/, ""); o.result = ok ? "ok" : "bad"; sfx(ok); record(ctx.unit.id, "grammar", ok, ok ? null : { q: "Ordenar: " + o.target, correct: o.target, pick: o.built.join(" ") }); save(); }
         rerenderKeepScroll(); break;
       }
       case "trans": {
         const t = ctx.trans[+el.dataset.i]; if (t.pick) break; t.pick = el.dataset.v;
-        const ok = t.pick === t.en; record(ctx.unit.id, "vocab", ok, ok ? null : { q: t.es, correct: t.en, pick: t.pick }); save(); rerenderKeepScroll(); break;
+        const ok = t.pick === t.en; sfx(ok); record(ctx.unit.id, "vocab", ok, ok ? null : { q: t.es, correct: t.en, pick: t.pick }); save(); rerenderKeepScroll(); break;
       }
       case "shadow": {
         const id = "sh" + el.dataset.i; const x = ctx.shadow[+el.dataset.i];
@@ -2943,7 +2987,7 @@ Usa exactamente estas secciones:
       case "flip": ctx.flip = true; render(); break;
       case "grade": {
         const xpBefore = ctx.revXp != null ? ctx.revXp : (ctx.revXp = dayXP(S.log[today()]));
-        const c = dueCards()[0]; if (c) { gradeCard(c, +el.dataset.q); touchStreak(); save(); }
+        const c = dueCards()[0]; if (c) { sfx(+el.dataset.q > 0); gradeCard(c, +el.dataset.q); touchStreak(); save(); }
         ctx.flip = false; ctx.revN = (ctx.revN || 0) + 1; render();
         if (!dueCards().length) { celebrate({ icon: "🔁", title: "¡Repaso al día!", sub: `Repasaste ${ctx.revN} tarjetas. Tu memoria te lo agradece.`, xpBefore }); ctx.revXp = null; ctx.revN = 0; }
         break;
@@ -2955,7 +2999,7 @@ Usa exactamente estas secciones:
         break;
       }
       case "warmAns": {
-        const w = ctx.warm; const q = w.items[w.i]; const ok = +el.dataset.i === q.a;
+        const w = ctx.warm; const q = w.items[w.i]; const ok = +el.dataset.i === q.a; sfx(ok);
         if (ok) w.right++; record(q.unitId, "grammar", ok, ok ? null : { q: q.q, correct: q.o[q.a], pick: q.o[+el.dataset.i] });
         toast(ok ? "✅ Correcto" : "❌ Era: " + q.o[q.a]); w.i++; save(); render(); break;
       }
