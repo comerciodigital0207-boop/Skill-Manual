@@ -902,7 +902,9 @@
     if (ctx.klB && ctx.klB.u === u.id) return ctx.klB.beats;
     const L = (window.KATE_LESSONS || {})[u.id] || klGenerate(u);
     const beats = [{ t: "intro", L }, { t: "scene", L }];
-    L.check.forEach((c) => beats.push({ t: "check", c: Array.isArray(c) ? { q: c[0], o: c[1], a: c[2], why: c[3] } : c, L }));
+    L.check.forEach((c, j) => { c = Array.isArray(c) ? { q: c[0], o: c[1], a: c[2], why: c[3] } : c;
+      const r = (unitIndex(u.id) + j * 2 + 1) % c.o.length; const o = c.o.slice(r).concat(c.o.slice(0, r)); // la respuesta correcta no siempre va primero
+      beats.push({ t: "check", c: { ...c, o, a: o.indexOf(c.o[c.a]) }, L }); });
     L.teach.forEach((x) => beats.push({ t: "teach", x }));
     L.ask.forEach((q) => beats.push({ t: "ask", q, u: u.id }));
     const ui = unitIndex(u.id); const prev = C.slice(Math.max(0, ui - 3), ui).filter((p) => (window.KATE_LESSONS || {})[p.id]);

@@ -6,7 +6,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 css = (root / "styles.css").read_text()
 html = (root / "index.html").read_text()
 body = re.search(r"<body>(.*?)<script", html, re.S).group(1).strip()
-scripts = ["js/curriculum.js", "js/explanations.js", "js/native.js", "js/context.js", "js/grammar.js", "js/vocab.js", "js/kate.js", "js/play.js", "js/connectors.js", "js/words.js", "js/pron.js", "js/verbs-es.js", "js/speak-guide.js", "js/kate-lessons.js", "js/artifact-adapter.js", "js/ai.js", "js/app.js"]
+scripts = ["js/curriculum.js", "js/explanations.js", "js/native.js", "js/context.js", "js/grammar.js", "js/vocab.js", "js/kate.js", "js/play.js", "js/connectors.js", "js/words.js", "js/pron.js", "js/verbs-es.js", "js/speak-guide.js", "js/kate-lessons.js", "js/kate-lessons-a2.js", "js/kate-lessons-b1.js", "js/kate-lessons-b2.js", "js/kate-lessons-c1.js", "js/artifact-adapter.js", "js/ai.js", "js/app.js"]
 js = "\n".join(f"<script>\n{(root / s).read_text()}\n</script>" for s in scripts)
 
 extra_css = """
