@@ -626,3 +626,7 @@ details.fmean > summary { cursor: pointer; font-weight: 700; }
 #klInput { width: 100%; }
 .ask-ph { font-size: 20px; margin: 8px 0; }
 .ask-card p { margin: 6px 0; line-height: 1.5; }
+.cp-how { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0 12px; background: rgba(47,91,234,.06); }
+.cp-how-t { font-weight: 700; margin-bottom: 4px; }
+.cp-how-ex > div { margin: 4px 0; line-height: 1.5; } .cp-arrow { text-align: center; }
+.cp-how-d { margin: 8px 0; } .cp-how-d summary { cursor: pointer; font-weight: 600; }

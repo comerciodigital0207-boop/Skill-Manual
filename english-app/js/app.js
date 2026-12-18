@@ -2671,9 +2671,9 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     return kinds.map((k, i) => {
       const c = pool[i % pool.length];
       if (k === "choose") { const [s, ans, dis, why] = c.choose[Math.floor(Math.random() * c.choose.length)]; return { k, c, s, ans, opts: shuffle([ans, ...dis]), why }; }
-      if (k === "join") { const [s1, s2, acc, es] = c.join[Math.floor(Math.random() * c.join.length)]; return { k, c, s1, s2, acc, es }; }
+      if (k === "join") { const j = Math.floor(Math.random() * c.join.length); const [s1, s2, acc, es] = c.join[j]; const o = c.join[(j + 1) % c.join.length]; return { k, c, s1, s2, acc, es, ex: o !== c.join[j] ? o : null }; }
       if (k === "speak") { const [es, model] = c.speak[Math.floor(Math.random() * c.speak.length)]; return { k, c, es, model }; }
-      if (k === "compress") { const cp = window.COMPRESS[Math.floor(Math.random() * window.COMPRESS.length)]; const [before, after] = cp.pairs[Math.floor(Math.random() * cp.pairs.length)]; return { k, c, cp, before, after }; }
+      if (k === "compress") { const cp = window.COMPRESS[Math.floor(Math.random() * window.COMPRESS.length)]; const j = Math.floor(Math.random() * cp.pairs.length); const [before, after] = cp.pairs[j]; const o = cp.pairs[(j + 1) % cp.pairs.length]; return { k, c, cp, before, after, ex: o !== cp.pairs[j] ? o : null }; }
       // transformar: de una forma a otra, generadas por el motor
       const opts = []; TENSE3.forEach(([t]) => TYPE3.forEach(([ty]) => { const r = connectorSentence(c, t, ty); if (!r.unavailable) opts.push({ t, ty, r }); }));
       if (opts.length < 2) { const [s, ans, dis, why] = c.choose[0]; return { k: "choose", c, s, ans, opts: shuffle([ans, ...dis]), why }; }
@@ -2681,6 +2681,14 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       const others = opts.filter((o) => o !== from); const to = others[Math.floor(Math.random() * others.length)];
       return { k: "transform", c, from, to };
     });
+  }
+  // 👀 Ejemplo resuelto antes del ejercicio: primero te muestra cómo se hace, después lo haces tú
+  const cpNice = (t) => { t = String(t || "").replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1"); return t.charAt(0).toUpperCase() + t.slice(1) + (/[.?!]$/.test(t) ? "" : "."); };
+  function cpHow(title, from, to, note) {
+    return `<div class="cp-how"><div class="cp-how-t">👀 Mira cómo se hace</div><p>${title}</p>
+      ${from.length ? `<div class="cp-how-ex">${from.map((x) => `<div>📘 ${annotate(x, true)}</div>`).join("")}<div class="cp-arrow">⬇️</div>
+        <div>🇺🇸 <b>${annotate(to, true)}</b> <button class="icon" data-action="say" data-text="${esc(to)}">🔊</button></div></div>` : ""}
+      ${note ? `<p class="muted small">${note}</p>` : ""}</div>`;
   }
   function connPracticeView() {
     const P = ctx.cp; const head = `<div class="row between"><b>🎯 Práctica de conectores${P.only ? ": " + esc(CN().find((x) => x.id === P.only).en) : ""}</b><button class="link small" data-action="connQuit">Salir</button></div>
@@ -2694,18 +2702,25 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     let body = "";
     if (it.k === "choose") body = `<p class="q big-q">${esc(it.s).replace("___", "<span class='blank'>___</span>")}</p>
       <div class="options">${it.opts.map((o) => `<button class="opt ${fb ? (o === it.ans ? "right" : o === fb.pick ? "wrong" : "") : ""}" ${fb ? "disabled" : ""} data-action="cpChoose" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
-    else if (it.k === "join") body = `<div class="join-pair"><div>1️⃣ ${esc(it.s1)}</div><div>2️⃣ ${esc(it.s2)}</div></div><p>Únelas en una sola oración usando <b>${esc(connWord(it.c))}</b>. <span class="muted">(${esc(it.es)})</span></p>`;
+    else if (it.k === "join") body = `${it.ex && !fb ? cpHow(`Así se unen dos oraciones con <b>${esc(connWord(it.c))}</b>:`, [it.ex[0], it.ex[1]], cpNice(Array.isArray(it.ex[2]) ? it.ex[2][0] : it.ex[2]), it.c.what) : ""}
+      <p><b>👉 Ahora tú:</b> une estas dos en una sola oración usando <b>${esc(connWord(it.c))}</b>.</p>
+      <div class="join-pair"><div>1️⃣ ${annotate(it.s1, true)}</div><div>2️⃣ ${annotate(it.s2, true)}</div></div><p class="muted">Significa: ${esc(it.es)}</p>`;
     else if (it.k === "transform") body = `<p class="muted">Esta oración está en <b>${TENSE3.find((x) => x[0] === it.from.t)[1]} · ${TYPE3.find((x) => x[0] === it.from.ty)[1]}</b>:</p>
-      <div class="big-sent"><button class="icon" data-action="say" data-text="${esc(it.from.r.short)}">🔊</button> ${esc(it.from.r.full)}</div>
+      <div class="big-sent"><button class="icon" data-action="say" data-text="${esc(it.from.r.short)}">🔊</button> ${annotate(it.from.r.full, true)}</div>
+      ${!fb ? `<details class="cp-how-d"><summary>💡 ¿Cómo se hace? (recuérdame la regla)</summary><p>${it.c.tense}</p><p>❌ <b>Negativa:</b> ${it.c.forms.neg}</p><p>❓ <b>Pregunta:</b> ${it.c.forms.q}</p></details>` : ""}
       <p>👉 Cámbiala a: <b class="pill">${TENSE3.find((x) => x[0] === it.to.t)[1]}</b> <b class="pill">${TYPE3.find((x) => x[0] === it.to.ty)[1]}</b></p>`;
-    else if (it.k === "compress") body = `<p class="muted">${esc(it.cp.title)}: ${esc(it.cp.why)}</p><div class="big-sent">📘 ${esc(it.before)}</div><p>👉 Escríbela como la diría un nativo de EE. UU. al hablar.</p>`;
+    else if (it.k === "compress") body = `${!fb ? cpHow(`<b>${esc(it.cp.title)}:</b> ${esc(it.cp.why)}`, it.ex ? [it.ex[0]] : [], it.ex ? it.ex[1] : "", "") : ""}
+      <p><b>👉 Ahora tú:</b> haz lo mismo con esta frase “de libro”. Escríbela como la diría un nativo de EE. UU. al hablar.</p>
+      <div class="big-sent"><button class="icon" data-action="say" data-text="${esc(it.before)}">🔊</button> 📘 ${annotate(it.before, true)}</div>
+      <p class="muted small">👆 Toca cualquier palabra para ver qué significa.</p>`;
     else body = `<p class="q big-q">🇪🇸 ${esc(it.es)}</p><p class="muted">Dilo <b>en voz alta</b> en inglés usando <b>${esc(connWord(it.c))}</b>, y luego escríbelo o díctalo con el 🎤 del teclado.</p>`;
     const needsText = it.k !== "choose";
     return `<section class="card cp">${head}<p class="cp-kind">${kindName}</p>${body}
       ${needsText && !fb ? `<form data-form="cpAnswer" class="cp-form"><textarea name="t" rows="2" autocomplete="off" autocapitalize="sentences" placeholder="Escribe en inglés (o dicta con el 🎤 del teclado)"></textarea><button class="btn primary">Comprobar</button></form>
         <button class="link small" data-action="cpSkip">No sé: muéstrame la respuesta</button>` : ""}
       ${fb ? `<div class="kq-fb ${fb.ok ? "ok" : fb.close ? "mid" : "no"}"><b>${fb.ok ? "✅ ¡Correcto!" : fb.close ? "🟡 Casi." : "❌ Revisa la respuesta:"}</b>
-        ${fb.yours ? `<div>Tú: “${esc(fb.yours)}”</div>` : ""}<div class="kq-better"><button class="icon" data-action="say" data-text="${esc(fb.correct)}">🔊</button> 🇺🇸 <b>${annotate(fb.correct)}</b></div>
+        ${fb.yours ? `<div>Tú: “${esc(fb.yours)}”</div>` : ""}<div class="kq-better"><button class="icon" data-action="say" data-text="${esc(fb.correct)}">🔊</button> 🇺🇸 <b>${annotate(fb.correct, true)}</b></div>
+        <p class="muted small">👆 Toca cualquier palabra para ver qué significa y por qué va ahí.</p>
         <div class="kq-why">${fb.why}</div></div>
         <button class="btn primary big" data-action="cpNext">${P.i + 1 < P.items.length ? "Siguiente →" : "Ver resultado"}</button>` : ""}
     </section>`;
