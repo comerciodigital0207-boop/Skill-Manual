@@ -1837,63 +1837,86 @@ SCORE: ${score}/10`;
 
   // ───────────────────────── 📞 Llamada con Kate: 1 a 1, en vivo ─────────────────────────
   const CALL_TOPICS = [["day", "☀️ Mi día"], ["work", "💼 Mi trabajo"], ["food", "🍔 Comida"], ["weekend", "🎉 El fin de semana"], ["family", "👨‍👩‍👧 Mi familia"], ["free", "💬 Lo que yo quiera"]];
-  function kateFace(talking) {
-    return `<div class="call-face ${talking ? "talking" : ""}"><svg viewBox="0 0 120 120" aria-hidden="true">
-      <circle cx="60" cy="60" r="58" fill="var(--primary-soft)"/>
-      <path d="M22 70 Q18 22 60 20 Q102 22 98 70 Q96 40 60 38 Q26 40 22 70Z" fill="#7a4a2a"/>
-      <ellipse cx="60" cy="64" rx="30" ry="34" fill="#f2c9a5"/>
-      <path d="M30 56 Q34 30 60 30 Q86 30 90 56 Q80 40 60 40 Q40 40 30 56Z" fill="#7a4a2a"/>
-      <circle cx="48" cy="62" r="3.6" fill="#2b2b2b"/><circle cx="72" cy="62" r="3.6" fill="#2b2b2b"/>
-      <ellipse class="mouth" cx="60" cy="81" rx="8" ry="3" fill="#b8434e"/>
-      <circle cx="40" cy="74" r="4" fill="#f29a9a" opacity=".45"/><circle cx="80" cy="74" r="4" fill="#f29a9a" opacity=".45"/>
+  function kateFace(talking, big) {
+    return `<div class="call-face ${talking ? "talking" : ""} ${big ? "big" : ""}"><svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs><radialGradient id="kbg" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#ffe3cf"/><stop offset="1" stop-color="#f6c7a4"/></radialGradient></defs>
+      <circle cx="60" cy="60" r="58" fill="#cfe0ff"/>
+      <path d="M18 96 Q14 26 60 22 Q106 26 102 96 Q90 104 60 104 Q30 104 18 96Z" fill="#6b3f22"/>
+      <path d="M34 104 Q60 92 86 104 L92 120 L28 120Z" fill="#2f5bea"/>
+      <rect x="52" y="86" width="16" height="14" rx="6" fill="#f2bf9b"/>
+      <ellipse cx="60" cy="62" rx="29" ry="33" fill="url(#kbg)"/>
+      <path d="M31 58 Q32 30 60 30 Q88 30 89 58 Q82 40 64 38 Q50 46 31 58Z" fill="#6b3f22"/>
+      <g class="eyes"><ellipse cx="48" cy="62" rx="3.4" ry="4" fill="#2b2b2b"/><ellipse cx="72" cy="62" rx="3.4" ry="4" fill="#2b2b2b"/></g>
+      <path d="M42 54 Q48 51 54 54 M66 54 Q72 51 78 54" stroke="#5a341c" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M60 64 Q58 72 61 73" stroke="#d99a7a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <ellipse class="mouth" cx="60" cy="82" rx="8" ry="2.6" fill="#b8434e"/>
+      <circle cx="41" cy="74" r="4.5" fill="#f29a9a" opacity=".4"/><circle cx="79" cy="74" r="4.5" fill="#f29a9a" opacity=".4"/>
     </svg></div>`;
+  }
+  // Habla y avisa cuando termina (para que Kate "mueva la boca" mientras habla de verdad).
+  function speakP(text, rate) {
+    return new Promise((res) => {
+      let done = false; const fin = () => { if (!done) { done = true; res(); } };
+      setTimeout(fin, 2500 + text.length * 95);
+      const tts = claudeTTS();
+      if (tts) { tts.speak(text, { rate: rate || S.settings.rate, language: "en", voice: S.settings.claudeVoice || "buttery" }).then(fin, (e) => { ttsFailed(() => speak(text, rate))(e); fin(); }); return; }
+      if (!window.speechSynthesis) return fin();
+      const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = rate || S.settings.rate;
+      const v = pickVoice(0); if (v) u.voice = v; u.onend = fin; deviceSay(u);
+    });
   }
   function callTalk(text) {
     const c = ctx.call; if (!c) return;
     c.talking = true; rerenderKeepScroll();
-    speak(text, Math.min(S.settings.rate, currentLevel() === "A1" ? 0.85 : 1));
-    clearTimeout(c.tm); c.tm = setTimeout(() => { if (ctx.call) { ctx.call.talking = false; rerenderKeepScroll(); } }, Math.min(9000, 900 + text.length * 70));
+    speakP(text, Math.min(S.settings.rate, currentLevel() === "A1" ? 0.85 : 1)).then(() => { if (ctx.call === c) { c.talking = false; rerenderKeepScroll(); } });
   }
+  function callRing() {
+    try { const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === "suspended") A.resume();
+      [0, 0.5].forEach((d) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = 440; const t = A.currentTime + d; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38); o.connect(g); g.connect(A.destination); o.start(t); o.stop(t + 0.4); });
+    } catch (e) {}
+  }
+  const callClock = (c) => { const s = Math.floor((Date.now() - c.t0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
   function callView() {
     const c = ctx.call;
     if (!window.AI.enabled()) return `<section class="card call"><div class="call-top">${kateFace(false)}<h2>📞 Llamada con ${TEACHER}</h2></div>
       <p>Para la llamada, ${TEACHER} necesita el <b>profesor IA</b>, porque tiene que entender lo que le digas (en inglés o en español).</p>
       <p class="muted">Haz la prueba en <b>Hoy → Más… → 🩺 Probar mi app</b>. Mientras tanto puedes practicar en <b>🗣 Preguntas</b>, que funciona siempre.</p>
       <button class="btn primary" data-action="stab" data-t="kate">Ir a 🗣 Preguntas</button></section>`;
-    if (!c) return `<section class="card call"><div class="call-top">${kateFace(false)}<h2>📞 Llamada con ${TEACHER}</h2>
-      <p class="muted">Hablas con ella como con una persona real. Si no sabes cómo decir algo, <b>dilo en español</b> y ella te enseña cómo se dice.</p></div>
+    if (!c) return `<section class="card call"><div class="call-top">${kateFace(false)}<h2>📞 Llamar a ${TEACHER}</h2>
+      <p class="muted">Tu profesora 1 a 1. Le hablas como a una persona. Si no sabes cómo decir algo, <b>dilo en español</b> y ella te enseña.</p></div>
       ${voicePicker()}
       <p><b>¿De qué quieres hablar hoy?</b></p>
       <div class="call-topics">${CALL_TOPICS.map(([k, n]) => `<button class="btn" data-action="callStart" data-t="${k}">${n}</button>`).join("")}</div></section>`;
     if (c.ended) {
-      return `<section class="card call"><div class="call-top">${kateFace(false)}<h2>📴 Llamada terminada</h2></div>
+      return `<section class="card call"><div class="call-top">${kateFace(false)}<h2>📴 Llamada terminada · ${esc(c.dur || "")}</h2></div>
         <p>Hablaste <b>${c.turns}</b> veces con ${TEACHER}. ${c.fixes.length ? `Estas son las frases que aprendiste (ya están en tus tarjetas):` : "¡Todo te salió bien!"}</p>
         ${c.fixes.map((f) => `<div class="call-fix-row"><button class="icon" data-action="say" data-text="${esc(f.en)}">🔊</button> <b>${annotate(f.en, true)}</b><div class="muted small">${esc(f.why)}</div></div>`).join("")}
         <button class="btn primary big" data-action="callNew">📞 Llamar otra vez</button></section>`;
     }
     const last = [...c.hist].reverse().find((h) => h.who === "kate");
-    const me = [...c.hist].reverse().find((h) => h.who === "me");
-    const p = c.pending;
-    return `<section class="card call live">
-      <div class="call-top">${kateFace(c.talking)}<div class="call-name">${TEACHER} <span class="muted small">${c.busy ? "está pensando…" : c.talking ? "está hablando…" : "te escucha"}</span></div></div>
-      ${me ? `<div class="call-me">🗣 <b>Tú:</b> ${esc(me.text)}</div>` : ""}
-      ${p ? `<div class="call-fix">
-          <div class="call-fix-t">${p.spanish ? "🇺🇸 En inglés se dice:" : "💡 Dilo así:"}</div>
-          <div class="call-fix-en"><button class="icon" data-action="say" data-text="${esc(p.fix)}">🔊</button> <b>${annotate(p.fix, true)}</b></div>
-          <div class="muted">${esc(p.why)}</div>
-          <p><b>🔁 Repítelo en voz alta</b> y luego dilo o escríbelo abajo.</p>
-          <button class="link small" data-action="callSkip">Seguir sin repetir →</button></div>`
-        : last && (c.cc || c.showEs) ? `<div class="call-sub">${c.cc ? `<b>${annotate(last.en, true)}</b>` : ""}${c.showEs || !c.cc ? `<div class="muted">${esc(last.es || "")}</div>` : `<button class="link small" data-action="callEs">👆 Ver en español</button>`}</div>` : ""}
-      ${c.hint && !p ? `<div class="kq-hint">💡 Puedes decir: <button class="icon" data-action="say" data-text="${esc(c.hint.en)}">🔊</button> <b>${esc(c.hint.en)}</b><div class="muted">${esc(c.hint.es || "")}</div></div>` : ""}
-      <form data-form="callSend" class="call-input"><textarea name="t" id="callInput" rows="2" placeholder="${p ? "Repite la frase en inglés" : "Habla o escribe… en inglés o en español"}">${esc(ctx.callDraft || "")}</textarea>
-        <div class="row">${micMode() === "yes" ? `<button type="button" class="btn big" data-action="callMic">${ctx.recording === "call" ? "⏹ Terminar" : "🎙 Hablar"}</button>` : ""}<button class="btn primary" ${c.busy ? "disabled" : ""}>${c.busy ? "…" : "Enviar"}</button></div></form>
-      ${micMode() !== "yes" ? `<p class="muted small">🎤 Usa el micrófono de tu teclado para dictar.</p>` : ""}
-      <div class="call-bar">
-        <button class="call-btn" data-action="callHint">💡<span>Pista</span></button>
-        <button class="call-btn" data-action="callRepeat">🔁<span>Repetir</span></button>
-        <button class="call-btn ${c.cc ? "on" : ""}" data-action="callCC">CC<span>Subtítulos</span></button>
-        <button class="call-btn hang" data-action="callEnd">📴<span>Colgar</span></button>
-      </div></section>`;
+    const p = c.pending; const rec = ctx.recording === "call"; const mic = micMode() === "yes";
+    const status = c.ringing ? "Llamando…" : c.busy ? "está pensando…" : c.talking ? "está hablando…" : rec ? "te está escuchando…" : p ? "espera que repitas" : "tu turno";
+    return `<div class="call-live">
+      <div class="cl-top"><span>🔒 ${TEACHER} · tu profesora</span><span id="callTimer">${callClock(c)}</span></div>
+      <div class="cl-center">${kateFace(c.talking, true)}<div class="cl-name">${TEACHER}</div><div class="cl-status ${c.busy ? "dots" : ""}">${status}</div></div>
+      <div class="cl-cap">
+        ${p ? `<div class="cl-fix"><div class="cl-fix-t">${p.spanish ? "🇺🇸 En inglés se dice:" : "💡 Dilo así:"}</div>
+            <div class="cl-fix-en">${annotate(p.fix, true)} <button class="icon" data-action="say" data-text="${esc(p.fix)}">🔊</button></div>
+            <div class="cl-why">${esc(p.why)}</div><div class="cl-rep">🔁 Ahora repítela${mic ? " con el 🎙" : ""} · <button class="link" data-action="callSkip">seguir</button></div></div>`
+        : last && c.cc && !c.ringing ? `<div class="cl-line">${annotate(last.en, true)}</div>${c.showEs ? `<div class="cl-es">${esc(last.es || "")}</div>` : `<button class="cl-eslink" data-action="callEs">👆 Ver en español</button>`}` : ""}
+        ${c.hint && !p ? `<div class="cl-hint">💡 <b>${esc(c.hint.en)}</b> <button class="icon" data-action="say" data-text="${esc(c.hint.en)}">🔊</button><div>${esc(c.hint.es || "")}</div></div>` : ""}
+        <div class="cl-you" id="callLive">${rec ? "🎙 …" : c.lastMe ? "🗣 " + esc(c.lastMe) : ""}</div>
+      </div>
+      ${c.kb || !mic ? `<form data-form="callSend" class="cl-kb"><input name="t" id="callInput" autocomplete="off" placeholder="${p ? "Repite la frase" : "Escribe en inglés o en español"}" value="${esc(ctx.callDraft || "")}"><button class="cl-send" ${c.busy ? "disabled" : ""}>➤</button></form>
+        ${!mic ? `<div class="cl-note">🎤 Dicta con el micrófono de tu teclado.</div>` : ""}` : ""}
+      <div class="cl-bar">
+        <button class="cl-btn" data-action="callHint"><span>💡</span>Pista</button>
+        <button class="cl-btn ${c.cc ? "on" : ""}" data-action="callCC"><span>CC</span>Subtítulos</button>
+        ${mic ? `<button class="cl-btn talk ${rec ? "rec" : ""}" data-action="callMic" ${c.busy || c.ringing ? "disabled" : ""}><span>${rec ? "⏹" : "🎙"}</span>${rec ? "Enviar" : "Hablar"}</button>` : ""}
+        <button class="cl-btn" data-action="callKb"><span>⌨️</span>Escribir</button>
+        <button class="cl-btn hang" data-action="callEnd"><span>📞</span>Colgar</button>
+      </div>
+    </div>`;
   }
   async function callAsk(userText) {
     const c = ctx.call; const lv = currentLevel();
@@ -1920,10 +1943,10 @@ Never write anything outside the JSON.`;
     if (c.pending) {
       const ok = similarity(c.pending.fix, text) >= 75;
       sfx(ok);
-      if (ok) { toast("✅ ¡Eso es!"); callContinue(); } else { toast("Casi. Escúchala otra vez y repítela."); speak(c.pending.fix, 0.8); }
+      if (ok) { c.lastMe = text; toast("✅ ¡Eso es!"); callContinue(); } else { toast("Casi. Escúchala otra vez y repítela."); speak(c.pending.fix, 0.8); }
       ctx.callDraft = ""; rerenderKeepScroll(); return;
     }
-    if (text != null) { c.hist.push({ who: "me", text }); c.turns++; dayLog().speakingWords += words(text).length; touchStreak(); }
+    if (text != null) { c.lastMe = text; c.hist.push({ who: "me", text }); c.turns++; dayLog().speakingWords += words(text).length; touchStreak(); }
     c.busy = true; c.hint = null; ctx.callDraft = ""; rerenderKeepScroll();
     let j;
     try { j = await callAsk(text); } catch (e) { c.busy = false; toast("No pude conectar con " + TEACHER + ". Intenta otra vez."); rerenderKeepScroll(); return; }
@@ -3754,20 +3777,30 @@ Usa exactamente estas secciones:
       case "pzClear": Object.assign(ctx.pz, { placed: [], msg: "", bad: null }); rerenderKeepScroll(); break;
       case "pzCheck": pzCheck(); rerenderKeepScroll(); break;
       case "pzNext": { const z = ctx.pz; z.i++; if (z.i >= PZ()[z.step].items.length) { S.puzzle = S.puzzle || { done: {} }; S.puzzle.done[z.step] = true; save(); z.fin = true; sfx(true); } else pzLoad(); rerenderKeepScroll(); break; }
-      case "callStart": ctx.call = { topic: el.dataset.t, hist: [], fixes: [], turns: 0, cc: true, busy: false }; callTurn(null); break;
-      case "callNew": ctx.call = null; render(); break;
+      case "callStart": {
+        const c = (ctx.call = { topic: el.dataset.t, hist: [], fixes: [], turns: 0, cc: true, busy: false, ringing: true, t0: Date.now() });
+        document.body.classList.add("in-call"); callRing(); render();
+        clearInterval(window.__callTick); window.__callTick = setInterval(() => { const t = document.getElementById("callTimer"); if (!ctx.call || ctx.call.ended) return clearInterval(window.__callTick); if (t) t.textContent = callClock(ctx.call); }, 1000);
+        setTimeout(() => { if (ctx.call === c) { c.ringing = false; callTurn(null); } }, 1300);
+        break;
+      }
+      case "callKb": if (ctx.call) { ctx.call.kb = !ctx.call.kb; rerenderKeepScroll(); const i = $("#callInput"); if (i) i.focus(); } break;
+      case "callNew": ctx.call = null; document.body.classList.remove("in-call"); render(); break;
       case "callSkip": callContinue(); break;
       case "callEs": if (ctx.call) { ctx.call.showEs = true; rerenderKeepScroll(); } break;
       case "callCC": if (ctx.call) { ctx.call.cc = !ctx.call.cc; rerenderKeepScroll(); } break;
       case "callHint": if (ctx.call) { const inp = $("#callInput"); ctx.callDraft = inp ? inp.value : ""; ctx.call.hint = ctx.call.hintNext || { en: "Can you say that again, please?", es: "¿Puedes repetirlo, por favor?" }; rerenderKeepScroll(); if (ctx.call.hint) speak(ctx.call.hint.en, 0.85); } break;
       case "callRepeat": if (ctx.call) { const p = ctx.call.pending; const last = [...ctx.call.hist].reverse().find((h) => h.who === "kate"); const t = p ? p.fix : last ? last.en : ""; if (t) callTalk(t); } break;
-      case "callEnd": if (ctx.call) { stopRec(); ctx.recording = null; ctx.call.ended = true; speak(`Bye ${firstName()}! Great talking to you.`); save(); render(); } break;
+      case "callEnd": if (ctx.call) { stopRec(); ctx.recording = null; ctx.call.dur = callClock(ctx.call); ctx.call.ended = true; document.body.classList.remove("in-call"); clearInterval(window.__callTick); speak(`Bye ${firstName()}! Great talking to you.`); save(); render(); } break;
       case "callMic": {
-        const input = $("#callInput");
-        if (ctx.recording === "call") { stopRec(); ctx.recording = null; el.textContent = "🎙 Hablar"; break; }
-        stopRec(); ctx.recording = "call"; el.textContent = "⏹ Terminar";
-        recHandle = startRecognition({ onText: (t) => { input.value = t; }, onEnd: (t) => { ctx.recording = null; el.textContent = "🎙 Hablar"; if (t) { input.value = t; callTurn(t.trim()); } } });
-        if (!recHandle) { ctx.recording = null; el.textContent = "🎙 Hablar"; }
+        const c = ctx.call; if (!c) break;
+        if (ctx.recording === "call") { clearTimeout(c.sil); stopRec(); break; }
+        try { if (window.APP_TTS) window.APP_TTS.stop().catch(() => {}); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+        c.talking = false; stopRec(); ctx.recording = "call"; rerenderKeepScroll();
+        recHandle = startRecognition({
+          onText: (t) => { const l = $("#callLive"); if (l) l.textContent = "🎙 " + t; clearTimeout(c.sil); if (t.trim()) c.sil = setTimeout(() => { if (ctx.recording === "call") stopRec(); }, 2200); },
+          onEnd: (t) => { clearTimeout(c.sil); ctx.recording = null; if (t && t.trim()) callTurn(t.trim()); else rerenderKeepScroll(); } });
+        if (!recHandle) { ctx.recording = null; c.kb = true; rerenderKeepScroll(); }
         break;
       }
       case "kqMic": {
