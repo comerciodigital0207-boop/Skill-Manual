@@ -45,7 +45,7 @@ window.WORDS = {
 };
 // Expresiones que se aprenden juntas (como una sola pieza)
 window.CHUNKS = [
-  ["get started", "verb", "empezar / ponerse a hacer (aquí: preparar tu pedido)"], ["how much", "wh", "cuánto (cuesta / hay)"], ["how many", "wh", "cuántos"],
+  ["a lot", "what", "mucho (a lot of = mucho / muchos)"], ["a little", "what", "un poco"], ["right now", "when", "ahora mismo"], ["get started", "verb", "empezar / ponerse a hacer (aquí: preparar tu pedido)"], ["how much", "wh", "cuánto (cuesta / hay)"], ["how many", "wh", "cuántos"],
   ["how long", "wh", "cuánto tiempo"], ["how often", "wh", "con qué frecuencia"], ["what time", "wh", "a qué hora"], ["going to", "aux", "voy a… (futuro, un plan)"],
   ["have to", "aux", "tener que"], ["has to", "aux", "tiene que"], ["would like", "aux", "me gustaría (amable)"], ["thank you", "link", "gracias"],
   ["excuse me", "link", "disculpe"], ["of course", "link", "claro"], ["right now", "when", "ahora mismo"], ["a lot of", "what", "mucho / muchos"],

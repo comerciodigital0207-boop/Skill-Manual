@@ -552,3 +552,14 @@ code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
 .aux-ex { background: var(--card); border-radius: 8px; padding: 6px 8px; display: grid; gap: 2px; font-size: .95rem; }
 .aux-here { background: var(--good-soft); border-radius: 8px; padding: 6px 8px; }
 .aux-what { background: var(--bg); border-radius: 8px; padding: 6px 8px; font-size: .92rem; }
+details.wrow > summary { list-style: none; cursor: pointer; }
+details.wrow > summary::-webkit-details-marker { display: none; }
+details.wrow > summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+details.wrow[open] > summary::after { transform: rotate(90deg); }
+details.wrow[open] > summary { margin-bottom: 6px; }
+.wrole { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.aux-who { display: block; margin-top: 4px; padding: 4px 8px; border-left: 3px solid var(--accent, #2f5bea); background: rgba(47,91,234,.08); border-radius: 4px; }
+.two-kinds { display: grid; gap: 6px; margin: 8px 0; }
+.two-kinds > div { background: var(--card); border-radius: 8px; padding: 6px 8px; }
+.two-kinds .blk { margin-right: 4px; }
+details.wrow .btn.small { margin-top: 6px; }

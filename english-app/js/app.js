@@ -1793,7 +1793,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     return { en, kind, icon, tense, tone, tips, sounds };
   }
   // ───── 🧩 Palabra por palabra: qué papel cumple cada palabra y por qué va ahí ─────
-  const ROLE_NAME = { wh: "Pregunta", aux: "Ayudante", who: "¿Quién?", verb: "Verbo", what: "¿Qué? / ¿a quién?", where: "¿Dónde? / ¿para quién?", when: "¿Cuándo?", link: "Conector", neg: "No" };
+  const ROLE_NAME = { wh: "Pregunta", aux: "Verbo ayudante", who: "¿Quién?", verb: "Verbo", what: "¿Qué? / ¿a quién?", where: "¿Dónde? / ¿para quién?", when: "¿Cuándo?", link: "Conector", neg: "No" };
   const ROLE_CLS = { wh: "r-wh", aux: "r-aux", who: "r-who", verb: "r-verb", what: "r-what", where: "r-where", when: "r-when", link: "r-link", neg: "r-aux" };
   let VERB_ES = null;
   const verbEs = (b) => { if (!VERB_ES) { VERB_ES = {}; G().verbs.forEach((v) => { VERB_ES[v[0]] = v[3]; }); VERB_ES.be = "ser / estar"; } return VERB_ES[b] || ""; };
@@ -1847,6 +1847,12 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       }
       items.push(hit); i += hit.n;
     }
+    // am / is / are / was / were sin otro verbo después = verbo principal (ser / estar), no ayudante
+    // palabras que siguen hasta el próximo conector (la misma oración)
+    const clause = (k) => { const out = []; for (const y of items.slice(k + 1)) { if (y.role === "link" && y.lw !== "to") break; out.push(y); } return out; };
+    { const si = items.findIndex((x) => x.role === "who");
+      items.forEach((x, k) => { if (x.role === "aux" && /^(am|is|are|was|were)$/.test(x.lw) && si > -1 && si < k && !clause(k).some((y) => y.role === "verb" || y.role === "aux")) {
+        x.role = "verb"; x.verb = { base: "be", es: "ser / estar", form: /^(was|were)$/.test(x.lw) ? "pasado" : "presente (" + x.lw + ")", tense: /^(was|were)$/.test(x.lw) ? "pasado" : "presente" }; x.beMain = true; } }); }
     // ¿dónde está el sujeto y el primer ayudante?
     const subjIdx = items.findIndex((x) => x.role === "who");
     const auxIdx = items.findIndex((x) => x.role === "aux");
@@ -1866,6 +1872,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         else if (isQ && subjIdx > k) x.why = `Va <b>antes de “${esc(items[subjIdx].w)}”</b> porque así se arma una pregunta en inglés: el ayudante salta delante de quién hace la acción. En español solo cambiamos el tono (¿Puedo…?); en inglés cambiamos el orden. ${meaning}`;
         else if (/n't$/.test(x.lw)) x.why = `Es el ayudante + <b>not</b> pegado (n't): así se dice “no”. Va después de quién y antes del verbo. ${meaning}`;
         else x.why = `Va después de quién y antes del verbo: da el tiempo o el sentido de la frase. ${meaning}`;
+        { const mv = clause(k).find((y) => y.role === "verb"); if (mv && !x.from) x.why += ` <span class="aux-who">Aquí es <b>ayudante</b> porque la acción la dice otro verbo: <b>${esc(mv.w)}</b>.</span>`; else if (mv && x.from) x.why += ` <span class="aux-who">Es <b>ayudante</b> porque la acción la dice <b>${esc(mv.w)}</b>.</span>`; }
       } else if (x.role === "who") {
         x.why = isQ && auxIdx > -1 && auxIdx < k ? "Es <b>quién</b> hace la acción. En la pregunta va <b>después del ayudante</b>. En inglés nunca se omite: en español “preparo” ya dice “yo”, pero en inglés hay que decir el sujeto." : "Es <b>quién</b> hace la acción. Va antes del verbo. En inglés siempre se dice (en español a veces lo quitamos; en inglés no).";
         if (/'/.test(x.lw)) x.why += " Está <b>contraído</b> (dos palabras en una), como hablan los nativos.";
@@ -1887,8 +1894,14 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
         else if (type === "pp" || type === "pastpp") x.why = "Es el <b>participio</b> porque antes está have / has: “he / ha …ado”.";
         else if (k === 0 || (k === 1 && items[0].lw === "please")) x.why = "Va <b>al principio y sin quién</b> porque es una orden o una petición.";
         else x.why = "Presente: algo que haces normalmente. Con I / you / we / they el verbo <b>no cambia</b>.";
+        if (x.beMain) x.verb = { base: "be", es: "ser / estar", form: "", tense: /^(was|were)$/.test(x.lw) ? "pasado" : "presente" };
+        if (x.beMain) x.why = `${x.from ? `Va pegado a la palabra de antes: <b>${esc(x.from)}</b> = ${esc(x.from.split(/['’]/)[0])} + <b>${esc(x.lw)}</b>. ` : "Va después de quién. "}<b>${esc(x.lw)}</b> es el verbo <b>be</b> (ser / estar) en ${/^(was|were)$/.test(x.lw) ? "pasado" : "presente"}.`;
+        if (/^(be|am|is|are|was|were|have|has|had|do|does|did)$/.test(x.lw) && !clause(k).some((y) => y.role === "verb")) x.why += ` <span class="aux-who">Ojo: <b>${esc(x.lw)}</b> a veces es ayudante, pero <b>aquí es el verbo principal</b> (${esc(x.verb && x.verb.es || "")}) porque no hay otro verbo después que diga la acción.</span>`;
         if (x.lw === "get started") x.why = "Es una expresión de dos palabras que va junta: <b>get started</b> = empezar. " + x.why;
         if (x.verb.tense === "futuro") x.why += base === "be" ? " 👉 <b>will + be = será / estará</b>." : ` 👉 <b>will + ${esc(base)}</b> = futuro de “${esc((x.verb.es || base).split(" / ")[0])}”.`;
+      } else if (x.role === "link" && (window.CONNECTORS || []).some((c) => c.en === x.lw)) {
+        const c = window.CONNECTORS.find((c) => c.en === x.lw); x.conn = c.id;
+        x.why = `<b>${esc(c.en)}</b> = ${esc(c.es)}. <b>Para qué sirve:</b> ${c.what}<br>📍 <b>Dónde va:</b> ${c.where}<br>💡 <b>Por qué:</b> ${c.why}`;
       } else if (x.role === "link") x.why = x.lw === "to" ? "Une dos verbos: el primero (want, need, like…) y el segundo en forma base. Ojo: después de can, will, do, did y let's <b>no</b> se pone to." : "Une ideas o hace la frase amable.";
       else if (x.role === "neg") x.why = "Hace la frase negativa. Va pegado al ayudante (don't, can't, isn't) o después de am / is / are.";
       else if (x.role === "where") x.why = "Va <b>antes</b> de la persona, cosa o lugar: dice para quién, dónde o hacia dónde.";
@@ -1945,13 +1958,19 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     return `${note ? `<div class="simple-note">💡 <b>En palabras simples:</b> ${note[1]}</div>` : ""}
       <div class="sum-line">${a.icon} <b>${esc(a.kind.split(" (")[0])}</b>${a.tense ? ` · ⏱ ${esc(a.tense)}` : ""}</div>
       <details class="wmap" open><summary><b>🧩 Palabra por palabra</b> <span class="muted small">por qué va cada una ahí</span></summary>
-      ${m.items.some((x) => x.role === "aux") ? `<p class="aux-what">🔧 <b>¿Qué es un “ayudante”?</b> Una palabra pequeña que va <b>antes del verbo</b> y le cambia el sentido: el tiempo (will = futuro, did = pasado), si es pregunta o “no” (do, does, did) o “poder” (can). Muchas veces no se traduce sola: se entiende junto con el verbo.</p>` : ""}
+      ${m.items.some((x) => x.role === "aux") ? `<div class="aux-what"><b>🔧 ¿“Verbo ayudante”? ¿will y can no son verbos?</b> Sí, <b>son verbos</b>. Lo que pasa es que hay <b>dos clases</b> de verbos:
+        <div class="two-kinds"><div><span class="blk r-verb">Verbo principal</span> dice <b>qué pasa</b> (la acción): eat, go, work, be… <i>I <b>work</b>.</i></div>
+        <div><span class="blk r-aux">Verbo ayudante</span> va <b>antes</b> del principal y dice <b>cuándo o cómo</b>: futuro (will), pasado (did), poder (can), pregunta o “no” (do, does). <i>I <b>will</b> work. I <b>can</b> work.</i></div></div>
+        👉 <b>will, can, would, should, must</b> siempre son ayudantes: necesitan otro verbo al lado. <b>be, have, do</b> pueden ser las dos cosas: <i>I <b>have</b> a car</i> (principal: tengo) · <i>I <b>have</b> eaten</i> (ayudante: he comido).<br>
+        🔎 <b>Truco para saberlo:</b> si después viene otro verbo que dice la acción, es ayudante.</div>` : ""}
       <div class="sent">${m.items.map((x) => `<span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}<small>${ROLE_NAME[x.role]}</small></span>`).join("")}</div>
       ${lit ? `<p class="muted small">Traducción literal (palabra por palabra): <i>${esc(lit)}</i></p>` : ""}
-      <div class="wrows">${m.items.map((x) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span>
-        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : x.es ? esc(x.es) : ""}</span></div>
+      <p class="muted small">👆 Toca cada palabra para ver qué es y por qué va ahí.</p>
+      <div class="wrows">${m.items.map((x, i) => `<details class="wrow"${x.role === "aux" || x.conn || (i === 0 && !m.items.some((y) => y.role === "aux" || y.conn)) ? " open" : ""}><summary class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span><span class="wrole">${ROLE_NAME[x.role]}</span>
+        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : x.es ? esc(x.es) : ""}</span></summary>
         ${x.role === "aux" ? auxLessonHTML(m, m.items.indexOf(x)) : ""}
-        <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div></div>`).join("")}</div>
+        <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div>
+        ${x.conn ? `<button class="btn small" data-action="goConn" data-id="${x.conn}">🔗 Ver la lección completa de “${esc(x.w)}”</button>` : ""}</details>`).join("")}</div>
       ${wordRules(m).map(([ic, t, b]) => `<div class="an-row tip"><span>${ic}</span><div><b>${t}</b><br>${b}</div></div>`).join("")}
     </details>`;
   }
@@ -2652,6 +2671,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       }
       case "gtab": ctx.gtab = el.dataset.t === "hub" ? null : el.dataset.t; ctx.verb = null; ctx.topic = null; render(); window.scrollTo(0, 0); break;
       case "openConn": ctx.conn = el.dataset.id; ctx.mx = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
+      case "goConn": stopRec(); go("guide", { gtab: "conn", conn: el.dataset.id }); break;
       case "connBack": ctx.conn = null; ctx.compress = false; render(); window.scrollTo(0, 0); break;
       case "openCompress": ctx.compress = true; ctx.conn = null; render(); window.scrollTo(0, 0); break;
       case "mxSet": ctx.mx[el.dataset.k] = el.dataset.v; rerenderKeepScroll(); { const c = CN().find((x) => x.id === ctx.conn); const r = c && connectorSentence(c, ctx.mx.tense, ctx.mx.type); if (r && !r.unavailable) speak(r.short); } break;
