@@ -9,7 +9,7 @@ window.WORDS = {
   do: ["aux", "(no se traduce) marca pregunta o negativo en presente"], does: ["aux", "(no se traduce) como do, pero para he / she / it"],
   did: ["aux", "(no se traduce) marca pregunta o negativo en pasado"],
   am: ["aux", "soy / estoy"], is: ["aux", "es / está"], are: ["aux", "eres / estás / son / están"], was: ["aux", "era / estaba / fue"], were: ["aux", "eran / estaban / fueron"],
-  can: ["aux", "puedo / puedes / puede"], could: ["aux", "podría / pudo"], will: ["aux", "(futuro) -ré, -rás…"], would: ["aux", "-ría (amable)"],
+  can: ["aux", "puedo / puedes / puede"], could: ["aux", "podría / pudo"], will: ["aux", "palabra del futuro (sola no se traduce)"], would: ["aux", "-ría (amable)"],
   should: ["aux", "debería"], must: ["aux", "debe (obligación fuerte)"], may: ["aux", "puede que / ¿puedo? (formal)"], might: ["aux", "quizás"],
   have: ["aux", "he / has (o tener)"], has: ["aux", "ha (o tiene)"], had: ["aux", "había (o tuvo)"],
   "don't": ["aux", "no (presente)"], "doesn't": ["aux", "no (presente, he/she/it)"], "didn't": ["aux", "no (pasado)"], "can't": ["aux", "no puedo / no puede"],

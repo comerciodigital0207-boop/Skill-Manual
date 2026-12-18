@@ -1804,7 +1804,7 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     does: "No se traduce. Es como do, pero cuando quien hace la acción es <b>he / she / it</b>. La -s ya va aquí, por eso el verbo queda sin -s.",
     did: "No se traduce. Avisa “pregunta (o no)” y dice el tiempo: <b>pasado</b>. Como did ya dice “pasado”, el verbo se queda en forma base.",
     can: "Significa <b>poder</b>. Sirve para pedir, ofrecer o decir que eres capaz.", could: "Significa <b>podría</b>: pedir algo de forma más amable.",
-    will: "Hace el <b>futuro</b> (-ré, -rás) o una promesa / ofrecimiento.", would: "Hace la frase <b>amable</b> (-ría): <i>Would you like…?</i> = ¿Te gustaría…?",
+    will: "Marca que algo pasa <b>después</b> (futuro). Sola no se traduce: se une al verbo (be → will be = será).", would: "Hace la frase <b>amable</b> (-ría): <i>Would you like…?</i> = ¿Te gustaría…?",
     should: "Significa <b>deberías</b>: un consejo.", am: "Es el verbo be (ser / estar) con I.", is: "Es el verbo be (ser / estar) con he / she / it.", are: "Es el verbo be (ser / estar) con you / we / they.",
     was: "Es be en pasado (era / estaba) con I / he / she / it.", were: "Es be en pasado (eran / estaban) con you / we / they.", have: "Ayudante de “he hecho” (presente perfecto).", has: "Ayudante de “ha hecho” con he / she / it.",
   };
@@ -1857,8 +1857,8 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
       if (x.role === "wh") x.why = k === 0 ? "Va <b>primero</b> porque es lo que estás preguntando. En inglés la pregunta empieza con la palabra de pregunta (What, Where, How…), igual que en español (¿Qué…?)." : "Es una palabra de pregunta dentro de la frase.";
       else if (x.role === "aux") {
         const base = x.lw.replace("n't", "").replace("can", "can");
-        const meaning = AUX_EXPLAIN[x.lw] || AUX_EXPLAIN[base] || "";
-        if (x.from) x.why = `Es la segunda parte de <b>${esc(x.from)}</b>: <b>'${esc(x.from.split(/['’]/)[1])}</b> = <b>${esc(x.lw)}</b>. ${meaning}`;
+        const meaning = (window.AUX_LESSON || {})[x.lw] ? "" : AUX_EXPLAIN[x.lw] || AUX_EXPLAIN[base] || "";
+        if (x.from) x.why = `Va pegado a la palabra de antes: <b>${esc(x.from)}</b> = ${esc(x.from.split(/['’]/)[0])} + <b>${esc(x.lw)}</b>. El apóstrofo (') reemplaza las letras que se quitan al hablar rápido. ${meaning}`;
         else if (x.lw === "let's") x.why = "Va al principio y <b>sin quién</b>: es una invitación (hagamos…). Después va el verbo <b>solo, sin to</b>.";
         else if (x.lw === "going to") x.why = "Futuro con un plan ya decidido: <b>be + going to + verbo base</b>.";
         else if (x.lw === "have to" || x.lw === "has to") x.why = "Obligación: <b>have to + verbo base</b> (tengo que…).";
@@ -1914,6 +1914,28 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     if (it.some((x) => x.role === "neg" || /n't$/.test(x.lw))) out.push(["❌", "Cómo se dice “no”", "Ayudante + not: <b>don't / doesn't / didn't / can't / won't + verbo base</b>, o <b>am / is / are + not</b>."]);
     return out;
   }
+  // Futuro / condicional en español a partir del infinitivo (para "En esta frase")
+  const ES_IRR = { tener: "tendr", hacer: "har", poder: "podr", decir: "dir", salir: "saldr", venir: "vendr", poner: "pondr", querer: "querr", saber: "sabr", haber: "habr", caber: "cabr", valer: "valdr" };
+  function esConj(inf, end) { inf = (inf || "").split(" / ")[0].split(" (")[0].trim(); if (!/(ar|er|ir)$/.test(inf)) return ""; const st = ES_IRR[inf]; return st ? st + end : inf + end; }
+  function auxInThis(m, k) {
+    const x = m.items[k], v = m.items.slice(k + 1).find((y) => y.role === "verb"); if (!v || !v.verb) return "";
+    const inf = (v.verb.es || "").split(" / "), subj = m.items.slice(0, k + 1).reverse().find((y) => y.role === "who");
+    let es = "";
+    if (/^(will|'ll)$/.test(x.lw) || x.lw === "will") es = v.verb.base === "be" ? "será / estará" : inf.map((i) => esConj(i, "á")).filter(Boolean).join(" / ");
+    else if (x.lw === "won't") es = "no " + (v.verb.base === "be" ? "será / estará" : inf.map((i) => esConj(i, "á")).filter(Boolean).join(" / "));
+    else if (x.lw === "would" || x.lw === "would like") es = v.verb.base === "be" ? "sería / estaría" : inf.map((i) => esConj(i, "ía")).filter(Boolean).join(" / ");
+    if (!es) return "";
+    return `<b>${subj ? esc(subj.w) + " + " : ""}${esc(x.lw)} + ${esc(v.w)}</b> = ${subj && subj.es ? esc(subj.lw === "that" || subj.lw === "it" ? "eso" : subj.es.split(" / ")[0].split(" (")[0]) + " " : ""}<b>${esc(es)}</b>`;
+  }
+  function auxLessonHTML(m, k) {
+    const x = m.items[k], L = (window.AUX_LESSON || {})[x.lw]; if (!L) return "";
+    const here = auxInThis(m, k);
+    return `<div class="aux-l"><div class="aux-tag">🔧 <b>${esc(x.lw)}</b> = ${esc(L.tag)}</div>
+      <p>🧠 ${L.que}</p><p>🔁 <b>Fórmula:</b> ${esc(L.como)}</p>
+      <div class="aux-ex">${L.ej.map(([b, bes, en, es]) => `<div>${b ? `${esc(b)} (${esc(bes)}) → ` : ""}<b>${esc(en)}</b> = ${esc(es)}</div>`).join("")}</div>
+      ${here ? `<p class="aux-here">📍 <b>En esta frase:</b> ${here}</p>` : ""}
+      <p class="muted small">🕐 ${L.cuando}</p></div>`;
+  }
   function wordMapHTML(raw) {
     const m = wordMap(raw); if (!m.items.length) return "";
     const lit = m.items.map((x) => x.verb ? (x.verb.tense === "futuro" ? (x.verb.base === "be" ? "será" : (x.verb.es || x.verb.base).split(" / ")[0] + " (futuro)") : (x.verb.es || x.verb.base).split(" / ")[0]) : x.lw === "will" ? "" : (x.es || "").replace(/\(.*?\)/g, "").split(" / ")[0].trim()).filter(Boolean).join(" · ");
@@ -1923,11 +1945,13 @@ WHY: explicación en español, muy clara, de 1 o 2 frases: qué cambió y por qu
     return `${note ? `<div class="simple-note">💡 <b>En palabras simples:</b> ${note[1]}</div>` : ""}
       <div class="sum-line">${a.icon} <b>${esc(a.kind.split(" (")[0])}</b>${a.tense ? ` · ⏱ ${esc(a.tense)}` : ""}</div>
       <details class="wmap" open><summary><b>🧩 Palabra por palabra</b> <span class="muted small">por qué va cada una ahí</span></summary>
+      ${m.items.some((x) => x.role === "aux") ? `<p class="aux-what">🔧 <b>¿Qué es un “ayudante”?</b> Una palabra pequeña que va <b>antes del verbo</b> y le cambia el sentido: el tiempo (will = futuro, did = pasado), si es pregunta o “no” (do, does, did) o “poder” (can). Muchas veces no se traduce sola: se entiende junto con el verbo.</p>` : ""}
       <div class="sent">${m.items.map((x) => `<span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}<small>${ROLE_NAME[x.role]}</small></span>`).join("")}</div>
       ${lit ? `<p class="muted small">Traducción literal (palabra por palabra): <i>${esc(lit)}</i></p>` : ""}
       <div class="wrows">${m.items.map((x) => `<div class="wrow"><div class="wtop"><span class="blk ${ROLE_CLS[x.role]}">${esc(x.w)}</span>
-        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.es ? esc(x.es) : ""}</span></div>
-        <div class="wwhy">${x.why}</div></div>`).join("")}</div>
+        <span>${x.verb ? `<b>${esc(x.verb.base)}</b> = ${esc(x.verb.es || "—")}${x.verb.form ? ` · <span class="pill">${esc(x.verb.form)}</span>` : ""}${x.verb.tense ? ` · <span class="pill good">⏱ ${esc(x.verb.tense)}</span>` : ""}` : x.role === "aux" && (window.AUX_LESSON || {})[x.lw] ? "" : x.es ? esc(x.es) : ""}</span></div>
+        ${x.role === "aux" ? auxLessonHTML(m, m.items.indexOf(x)) : ""}
+        <div class="wwhy">📌 <b>Por qué va aquí:</b> ${x.why}</div></div>`).join("")}</div>
       ${wordRules(m).map(([ic, t, b]) => `<div class="an-row tip"><span>${ic}</span><div><b>${t}</b><br>${b}</div></div>`).join("")}
     </details>`;
   }
